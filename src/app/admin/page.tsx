@@ -1,0 +1,77 @@
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+
+export default function AdminPage() {
+  return (
+    <Suspense fallback={<p className="p-8">Carregando painel...</p>}>
+      <AdminContent />
+    </Suspense>
+  );
+}
+
+async function AdminContent() {
+  await connection();
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getClaims();
+
+  if (error || !data?.claims) {
+    redirect("/login");
+  }
+
+  if (data.claims.app_metadata?.role !== "admin") {
+    redirect("/");
+  }
+
+  return (
+    <main className="min-h-screen bg-slate-100">
+      <header className="bg-blue-950 px-6 py-5 text-white">
+        <div className="mx-auto max-w-6xl">
+          <p className="text-2xl font-extrabold">
+            Aprova<span className="text-amber-400">+</span>
+          </p>
+          <p className="mt-1 text-sm text-blue-200">
+            Painel administrativo
+          </p>
+        </div>
+      </header>
+
+      <section className="mx-auto max-w-6xl px-6 py-10">
+        <p className="font-bold uppercase tracking-widest text-amber-600">
+          Administração
+        </p>
+        <h1 className="mt-2 text-3xl font-extrabold text-blue-950">
+          Bem-vindo ao painel!
+        </h1>
+        <p className="mt-3 text-slate-600">
+          Aqui você poderá gerenciar os conteúdos e as oportunidades do Aprova+.
+        </p>
+
+        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="rounded-2xl bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-bold text-blue-950">Concursos</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Gerenciar concursos e editais.
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-bold text-blue-950">Questões</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Gerenciar banco de questões.
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-bold text-blue-950">Materiais</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Organizar materiais de estudo.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
