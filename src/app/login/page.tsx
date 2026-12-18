@@ -18,18 +18,28 @@ export default function LoginPage() {
     setError("");
     setLoading(true);
 
-    const { error } = await supabase.auth.signInWithPassword({
+    const { error: signInError } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
 
-    if (error) {
+    if (signInError) {
       setError("E-mail ou senha incorretos. Verifique seus dados.");
       setLoading(false);
       return;
     }
 
-    router.push("/admin");
+    const { data, error: claimsError } = await supabase.auth.getClaims();
+
+    if (claimsError || !data?.claims?.sub) {
+      setError("Não foi possível validar sua sessão. Tente novamente.");
+      setLoading(false);
+      return;
+    }
+
+    const destination =
+      data.claims.app_metadata?.role === "admin" ? "/admin" : "/aluno";
+    router.push(destination);
     router.refresh();
   }
 
