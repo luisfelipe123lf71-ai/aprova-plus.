@@ -17,10 +17,10 @@ export default function Home() {
           </Link>
           <nav className="flex items-center gap-5 text-sm font-semibold">
             <a href="#areas" className="hidden sm:block hover:text-blue-700">Áreas de estudo</a>
-            <a href="#concursos" className="hidden sm:block hover:text-blue-700">Concursos</a>
-            <button className="rounded-lg bg-blue-900 px-5 py-2.5 text-white hover:bg-blue-800">
+            <Link href="/concursos" className="hidden sm:block hover:text-blue-700">Concursos</Link>
+            <Link href="/login" className="rounded-lg bg-blue-900 px-5 py-2.5 text-white hover:bg-blue-800">
               Entrar
-            </button>
+            </Link>
           </nav>
         </div>
       </header>
