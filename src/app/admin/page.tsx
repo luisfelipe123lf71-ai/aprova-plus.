@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 
 export default function AdminPage() {
@@ -50,12 +51,17 @@ async function AdminContent() {
         </p>
 
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="rounded-2xl bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-bold text-blue-950">Concursos</h2>
+          <Link
+            href="/admin/concursos"
+            className="block rounded-2xl bg-white p-6 shadow-sm transition hover:shadow-md"
+          >
+            <h2 className="text-lg font-bold text-blue-950">
+              Gerenciar Concursos
+            </h2>
             <p className="mt-2 text-sm text-slate-600">
-              Gerenciar concursos e editais.
+              Cadastrar e atualizar concursos e editais.
             </p>
-          </div>
+          </Link>
 
           <div className="rounded-2xl bg-white p-6 shadow-sm">
             <h2 className="text-lg font-bold text-blue-950">Questões</h2>
