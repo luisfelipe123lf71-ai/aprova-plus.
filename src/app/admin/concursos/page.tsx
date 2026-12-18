@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 
 type Row = { id: string; [key: string]: unknown };
@@ -130,7 +131,27 @@ function isValidHttpsUrl(value: string): boolean {
   }
 }
 
-export default async function AdminConcursosPage({
+export default function AdminConcursosPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ resultado?: string }>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <main className="min-h-screen bg-slate-100 p-6">
+          <p className="mx-auto max-w-6xl text-blue-950">
+            Carregando concursos...
+          </p>
+        </main>
+      }
+    >
+      <AdminConcursosContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function AdminConcursosContent({
   searchParams,
 }: {
   searchParams: Promise<{ resultado?: string }>;
