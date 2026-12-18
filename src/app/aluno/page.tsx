@@ -6,6 +6,11 @@ import { createClient } from "@/lib/supabase/server";
 
 type JoinedRecord = Record<string, unknown>;
 
+type CompletedSessionPage = {
+  data: Array<{ id: string; duration_minutes: number | null }> | null;
+  error: { message: string } | null;
+};
+
 function getJoinedRecord(value: unknown): JoinedRecord | null {
   const record = Array.isArray(value) ? value[0] : value;
   return typeof record === "object" && record !== null
@@ -41,15 +46,20 @@ async function getCompletedMinutes(
   let totalMinutes = 0;
 
   while (true) {
-    const baseQuery = supabase
+    const pageQuery = supabase
       .from("study_sessions")
       .select("id, duration_minutes")
       .eq("user_id", userId)
       .not("completed_at", "is", null);
-    const cursorQuery = lastId ? baseQuery.gt("id", lastId) : baseQuery;
-    const { data, error } = await cursorQuery
-      .order("id", { ascending: true })
-      .limit(pageSize);
+    const result: CompletedSessionPage = lastId
+      ? await pageQuery
+          .gt("id", lastId)
+          .order("id", { ascending: true })
+          .limit(pageSize)
+      : await pageQuery
+          .order("id", { ascending: true })
+          .limit(pageSize);
+    const { data, error } = result;
 
     if (error) return { totalMinutes: null, error: true };
     if (!data?.length) break;

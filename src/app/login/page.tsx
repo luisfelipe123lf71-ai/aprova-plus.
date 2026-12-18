@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
@@ -46,9 +47,9 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-950 px-5 py-10">
       <div className="w-full max-w-md rounded-3xl bg-white p-8 shadow-2xl">
-        <a href="/" className="text-3xl font-extrabold text-blue-950">
+        <Link href="/" className="text-3xl font-extrabold text-blue-950">
           Aprova<span className="text-amber-500">+</span>
-        </a>
+        </Link>
 
         <h1 className="mt-8 text-2xl font-extrabold text-blue-950">
           Acesse sua conta
@@ -101,12 +102,12 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <a
+        <Link
           href="/"
           className="mt-6 block text-center text-sm font-semibold text-blue-800"
         >
           Voltar ao início
-        </a>
+        </Link>
       </div>
     </main>
   );
