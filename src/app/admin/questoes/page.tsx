@@ -304,7 +304,7 @@ async function AdminQuestoesContent({
 
         {message && <p role="status" className="rounded-xl bg-blue-50 p-4 text-sm text-blue-950">{message}</p>}
         {loadError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">Não foi possível carregar todos os dados. Verifique as tabelas e tente atualizar a página.</p>}
-        {selectedAlternativesError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">Não foi possível carregar as alternativas desta questão.</p>}
+        {allAlternativesError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">Não foi possível carregar as alternativas das questões.</p>}
         {referenceData && <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Não foi possível carregar {referenceData.label}s. O cadastro pode ficar incompleto.</p>}
 
         <details className="rounded-2xl bg-white p-6 shadow-sm">
