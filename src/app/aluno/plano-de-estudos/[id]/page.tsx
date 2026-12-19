@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
 import { createClient } from "@/lib/supabase/server";
 import {
   deleteStudySession,
@@ -208,10 +209,14 @@ async function PlanoEstudosContent({
                       <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Observações
                         <textarea name="notes" rows={2} maxLength={2000} defaultValue={session.notes ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
                       </label>
-                      <div className="flex flex-wrap gap-2 sm:col-span-2">
+                      <div className="sm:col-span-2">
                         <button className="rounded-lg bg-blue-950 px-5 py-3 font-semibold text-white">Salvar sessão</button>
-                        <button formAction={deleteStudySession} formNoValidate className="rounded-lg border border-red-300 px-5 py-3 font-semibold text-red-700" onClick={(event) => { if (!window.confirm("Deseja realmente excluir esta sessão?")) event.preventDefault(); }}>Excluir sessão</button>
                       </div>
+                    </form>
+                    <form action={deleteStudySession} className="mt-3 flex justify-end">
+                      <input type="hidden" name="plan_id" value={plan.id} />
+                      <input type="hidden" name="session_id" value={session.id} />
+                      <ConfirmDeleteButton label="Excluir sessão" />
                     </form>
                   </details>
                 );
