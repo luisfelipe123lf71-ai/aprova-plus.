@@ -24,9 +24,10 @@ export async function selectExam(formData: FormData) {
   const supabase = await createClient();
   const { data: authData, error: authError } = await supabase.auth.getClaims();
   const userId = authData?.claims?.sub;
+  const userRole = authData?.claims?.app_metadata?.role;
 
   if (authError || !userId) redirect("/login");
-  if (authData.claims.app_metadata?.role === "admin") redirect("/admin");
+  if (userRole === "admin") redirect("/admin");
 
   const { data: exam, error: examError } = await supabase
     .from("exams")
