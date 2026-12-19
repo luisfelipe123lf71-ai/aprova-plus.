@@ -1,0 +1,230 @@
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { redirect } from "next/navigation";
+import Link from "next/link";
+import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
+import { createClient } from "@/lib/supabase/server";
+import {
+  deleteStudySession,
+  saveStudyPlan,
+  saveStudySession,
+} from "./actions";
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function localDateTime(value: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "America/Manaus",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(date).replace(" ", "T");
+}
+
+function dateValue(value: string | null) {
+  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : "";
+}
+
+export default function PlanoEstudosPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ resultado?: string }>;
+}) {
+  return (
+    <Suspense fallback={<main className="p-8">Carregando plano de estudos...</main>}>
+      <PlanoEstudosContent params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function PlanoEstudosContent({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ resultado?: string }>;
+}) {
+  await connection();
+  const { id } = await params;
+  const query = await searchParams;
+  if (!uuidPattern.test(id)) redirect("/aluno#planos");
+
+  const supabase = await createClient();
+  const { data: authData, error: authError } = await supabase.auth.getClaims();
+  const userId = authData?.claims?.sub;
+  if (authError || !userId) redirect("/login");
+  if (authData.claims.app_metadata?.role === "admin") redirect("/admin");
+
+  const [
+    { data: plan, error: planError },
+    { data: exams },
+    { data: subjects },
+    { data: topics },
+    { data: sessions, error: sessionsError },
+  ] = await Promise.all([
+    supabase.from("study_plans")
+      .select("id, title, exam_id, start_date, target_date, weekly_goal_minutes, is_active")
+      .eq("id", id).eq("user_id", userId).maybeSingle(),
+    supabase.from("exams").select("id, title").order("title"),
+    supabase.from("subjects").select("id, name").order("name"),
+    supabase.from("topics").select("id, subject_id, name").order("name"),
+    supabase.from("study_sessions")
+      .select("id, subject_id, topic_id, planned_for, started_at, completed_at, duration_minutes, notes, subject:subjects(name), topic:topics(name)")
+      .eq("study_plan_id", id).eq("user_id", userId)
+      .order("planned_for", { ascending: true, nullsFirst: false }),
+  ]);
+
+  if (planError || !plan) redirect("/aluno?plano=nao-encontrado#planos");
+
+  const messages: Record<string, string> = {
+    "plano-salvo": "Dados do plano atualizados.",
+    "sessao-salva": "Sessão de estudo salva.",
+    "sessao-excluida": "Sessão excluída.",
+    "dados-invalidos": "Confira os dados informados e tente novamente.",
+    erro: "Não foi possível concluir a operação. Tente novamente.",
+  };
+
+  return (
+    <main className="min-h-screen bg-slate-50 text-slate-900">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-5 sm:px-6">
+          <Link href="/" className="text-2xl font-extrabold text-blue-950">Aprova<span className="text-amber-500">+</span></Link>
+          <Link href="/aluno#planos" className="text-sm font-semibold text-blue-800 underline">Voltar ao painel</Link>
+        </div>
+      </header>
+      <section className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
+        <div>
+          <p className="font-bold uppercase tracking-widest text-amber-600">Área do aluno</p>
+          <h1 className="mt-2 text-3xl font-extrabold text-blue-950">Gerenciar plano de estudos</h1>
+          <p className="mt-2 text-slate-600">Edite as informações do plano e organize suas sessões de estudo.</p>
+        </div>
+        {query.resultado && messages[query.resultado] && (
+          <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">{messages[query.resultado]}</p>
+        )}
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+          <h2 className="text-xl font-bold text-blue-950">Dados do plano</h2>
+          <form action={saveStudyPlan} className="mt-5 grid gap-4 sm:grid-cols-2">
+            <input type="hidden" name="plan_id" value={plan.id} />
+            <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Nome do plano *
+              <input name="title" required maxLength={150} defaultValue={plan.title} className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
+            </label>
+            <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Concurso associado
+              <select name="exam_id" defaultValue={plan.exam_id ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 font-normal">
+                <option value="">Nenhum concurso</option>
+                {(exams ?? []).map((exam) => <option key={exam.id} value={exam.id}>{exam.title}</option>)}
+              </select>
+            </label>
+            <label className="text-sm font-semibold text-slate-700">Data de início
+              <input type="date" name="start_date" defaultValue={dateValue(plan.start_date)} className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
+            </label>
+            <label className="text-sm font-semibold text-slate-700">Data-alvo
+              <input type="date" name="target_date" defaultValue={dateValue(plan.target_date)} className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
+            </label>
+            <label className="text-sm font-semibold text-slate-700">Meta semanal (minutos)
+              <input type="number" name="weekly_goal_minutes" min="1" max="10080" defaultValue={plan.weekly_goal_minutes ?? ""} placeholder="Ex.: 600" className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
+            </label>
+            <label className="text-sm font-semibold text-slate-700">Situação
+              <select name="is_active" defaultValue={plan.is_active ? "true" : "false"} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 font-normal">
+                <option value="true">Ativo</option><option value="false">Inativo</option>
+              </select>
+            </label>
+            <div className="sm:col-span-2">
+              <button className="rounded-lg bg-blue-950 px-5 py-3 font-semibold text-white hover:bg-blue-900">Salvar dados do plano</button>
+            </div>
+          </form>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+          <h2 className="text-xl font-bold text-blue-950">Adicionar sessão de estudo</h2>
+          <form action={saveStudySession} className="mt-5 grid gap-4 sm:grid-cols-2">
+            <input type="hidden" name="plan_id" value={plan.id} />
+            <label className="text-sm font-semibold text-slate-700">Disciplina
+              <select name="subject_id" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 font-normal">
+                <option value="">Sem disciplina definida</option>
+                {(subjects ?? []).map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}
+              </select>
+            </label>
+            <label className="text-sm font-semibold text-slate-700">Tópico
+              <select name="topic_id" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 font-normal">
+                <option value="">Sem tópico definido</option>
+                {(topics ?? []).map((topic) => <option key={topic.id} value={topic.id}>{topic.name}</option>)}
+              </select>
+            </label>
+            <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Data e horário
+              <input type="datetime-local" name="planned_for" required className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
+            </label>
+            <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Observações
+              <textarea name="notes" rows={2} maxLength={2000} className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" placeholder="O que pretende estudar nesta sessão?" />
+            </label>
+            <div className="sm:col-span-2"><button className="rounded-lg bg-blue-950 px-5 py-3 font-semibold text-white hover:bg-blue-900">Adicionar ao cronograma</button></div>
+          </form>
+        </section>
+
+        <section>
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div><h2 className="text-xl font-bold text-blue-950">Cronograma</h2><p className="mt-1 text-sm text-slate-600">Edite ou remova sessões sem apagar seu histórico.</p></div>
+            <span className="text-sm text-slate-500">{sessions?.length ?? 0} sessão(ões)</span>
+          </div>
+          {sessionsError ? (
+            <p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-red-800">Não foi possível carregar o cronograma.</p>
+          ) : sessions?.length ? (
+            <div className="mt-4 space-y-3">
+              {sessions.map((session) => {
+                const subject = Array.isArray(session.subject) ? session.subject[0] : session.subject;
+                const topic = Array.isArray(session.topic) ? session.topic[0] : session.topic;
+                const completed = Boolean(session.completed_at);
+                return (
+                  <details key={session.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3">
+                      <span>
+                        <span className="block font-bold text-blue-950">{subject?.name ?? "Estudo livre"}{topic?.name ? ` · ${topic.name}` : ""}</span>
+                        <span className="mt-1 block text-sm text-slate-600">{session.planned_for ? new Date(session.planned_for).toLocaleString("pt-BR", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Manaus" }) : "Sem data definida"}</span>
+                        {completed && <span className="mt-1 inline-block rounded-full bg-green-100 px-2 py-1 text-xs font-semibold text-green-800">Concluída</span>}
+                      </span>
+                      <span className="rounded-lg border border-blue-900 px-4 py-2 text-sm font-semibold text-blue-950">Editar sessão</span>
+                    </summary>
+                    <form action={saveStudySession} className="mt-4 grid gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-2">
+                      <input type="hidden" name="plan_id" value={plan.id} />
+                      <input type="hidden" name="session_id" value={session.id} />
+                      <label className="text-sm font-semibold text-slate-700">Disciplina
+                        <select name="subject_id" defaultValue={session.subject_id ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 font-normal">
+                          <option value="">Sem disciplina definida</option>
+                          {(subjects ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                        </select>
+                      </label>
+                      <label className="text-sm font-semibold text-slate-700">Tópico
+                        <select name="topic_id" defaultValue={session.topic_id ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 font-normal">
+                          <option value="">Sem tópico definido</option>
+                          {(topics ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                        </select>
+                      </label>
+                      <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Data e horário
+                        <input type="datetime-local" name="planned_for" required defaultValue={localDateTime(session.planned_for)} className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
+                      </label>
+                      <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Observações
+                        <textarea name="notes" rows={2} maxLength={2000} defaultValue={session.notes ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
+                      </label>
+                      <div className="sm:col-span-2">
+                        <button className="rounded-lg bg-blue-950 px-5 py-3 font-semibold text-white">Salvar sessão</button>
+                      </div>
+                    </form>
+                    <form action={deleteStudySession} className="mt-3 flex justify-end">
+                      <input type="hidden" name="plan_id" value={plan.id} />
+                      <input type="hidden" name="session_id" value={session.id} />
+                      <ConfirmDeleteButton label="Excluir sessão" />
+                    </form>
+                  </details>
+                );
+              })}
+            </div>
+          ) : <p className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-600">Ainda não há sessões neste plano. Use o formulário acima para montar seu cronograma.</p>}
+        </section>
+      </section>
+    </main>
+  );
+}
