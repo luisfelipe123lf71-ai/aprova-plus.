@@ -341,8 +341,8 @@ async function AlunoDesempenhoContent() {
                     {activePlans?.length ? (
                       <div className="mt-4 flex flex-wrap gap-2">
                         {activePlans.map((plan) => (
-                          <Link key={plan.id} href={"/aluno/plano-de-estudos/" + plan.id} className="inline-flex rounded-lg border border-blue-950 px-4 py-2 text-sm font-semibold text-blue-950 hover:bg-blue-50">
-                            Abrir plano para incluir: {plan.title}
+                          <Link key={plan.id} href={"/aluno/plano-de-estudos/" + plan.id + "?reforco=1&subject_id=" + encodeURIComponent(subject.id) + "&activity_type=questions&question_count=10&notes=" + encodeURIComponent(suggestion) + "#nova-sessao"} className="inline-flex rounded-lg border border-blue-950 px-4 py-2 text-sm font-semibold text-blue-950 hover:bg-blue-50">
+                            Reforçar em: {plan.title}
                           </Link>
                         ))}
                       </div>
