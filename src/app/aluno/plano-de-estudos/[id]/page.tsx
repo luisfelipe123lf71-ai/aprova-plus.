@@ -264,7 +264,7 @@ async function PlanoEstudosContent({
                 const topic = Array.isArray(session.topic) ? session.topic[0] : session.topic;
                 const completed = Boolean(session.completed_at);
                 return (
-                  <details key={session.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <details id={`sessao-${session.id}`} key={session.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                     <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3">
                       <span>
                         <span className="block font-bold text-blue-950">{subject?.name ?? "Estudo livre"}{topic?.name ? ` · ${topic.name}` : ""}</span>
