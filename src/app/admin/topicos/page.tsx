@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { ClearActionQuery } from "@/components/clear-action-query";
+import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
 
 function adminRedirect(path: string): never {
   redirect(path, "replace");
@@ -107,6 +108,23 @@ async function TopicosContent({
     adminRedirect("/admin/topicos?resultado=salvo");
   }
 
+  async function deleteTopic(formData: FormData) {
+    "use server";
+    const client = await createClient();
+    const { data, error } = await client.auth.getClaims();
+    if (error || !data?.claims) adminRedirect("/login");
+    if (data.claims.app_metadata?.role !== "admin") adminRedirect("/");
+
+    const id = String(formData.get("id") ?? "").trim();
+    if (!uuidPattern.test(id)) adminRedirect("/admin/topicos?resultado=dados-invalidos");
+
+    const { data: deleted, error: deleteError } = await client
+      .from("topics").delete().eq("id", id).select("id").maybeSingle();
+    if (deleteError) adminRedirect("/admin/topicos?resultado=erro-excluir");
+    if (!deleted) adminRedirect("/admin/topicos?resultado=nao-encontrado");
+    adminRedirect("/admin/topicos?resultado=excluido");
+  }
+
   const params = await searchParams;
   const [
     { data: subjects, error: subjectsError },
@@ -128,6 +146,8 @@ async function TopicosContent({
     ciclo: "Essa escolha criaria uma hierarquia circular. Selecione outro tópico pai.",
     "nao-encontrado": "O tópico selecionado não foi encontrado.",
     erro: "Não foi possível salvar o tópico.",
+    excluido: "Tópico excluído com sucesso.",
+    "erro-excluir": "Não foi possível excluir o tópico porque ele pode ter subtópicos ou estar vinculado a questões.",
   };
   const hasSubjects = subjectRows.length > 0;
 
@@ -197,6 +217,10 @@ async function TopicosContent({
                   <textarea name="description" maxLength={2000} rows={3} defaultValue={topic.description ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 p-3" />
                 </label>
                 <button disabled={!hasSubjects} className="rounded-lg bg-blue-950 px-5 py-3 font-semibold text-white">Salvar alterações</button>
+              </form>
+              <form action={deleteTopic} className="mt-3 flex justify-end">
+                <input type="hidden" name="id" value={topic.id} />
+                <ConfirmDeleteButton />
               </form>
             </details>)}</div> : <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-600">Nenhum tópico cadastrado.</p>}
         </section>
