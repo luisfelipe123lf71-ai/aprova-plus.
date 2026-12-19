@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import MaterialForm from "./material-form";
+import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
 
 type Row = { id: string; [key: string]: unknown };
 type Material = {
@@ -300,7 +301,7 @@ async function MateriaisContent({
                       <Link href={`/admin/materiais?editar=${material.id}`} className="rounded-lg border border-blue-900 px-4 py-2 text-sm font-semibold text-blue-950">Editar</Link>
                       <form action={deleteMaterial}>
                         <input type="hidden" name="id" value={material.id} />
-                        <button className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700">Excluir</button>
+                        <ConfirmDeleteButton />
                       </form>
                     </div>
                   </div>
