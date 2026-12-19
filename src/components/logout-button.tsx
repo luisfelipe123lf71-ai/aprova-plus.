@@ -26,8 +26,7 @@ export default function LogoutButton({ variant = "light" }: LogoutButtonProps) {
       return;
     }
 
-    router.replace("/login");
-    router.refresh();
+    window.location.replace("/login");
   }
 
   const buttonClass =
