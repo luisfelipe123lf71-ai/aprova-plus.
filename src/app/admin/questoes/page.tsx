@@ -225,15 +225,22 @@ async function AdminQuestoesContent({
     { data: boards, error: boardsError },
     { data: subjects, error: subjectsError },
     { data: topics, error: topicsError },
+    { data: allAlternatives, error: allAlternativesError },
   ] = await Promise.all([
     supabase.from("questions").select("id, statement, explanation, difficulty, exam_id, board_id, subject_id, topic_id, source_label, source_url, is_published, created_at").order("created_at", { ascending: false }),
     supabase.from("exams").select("id, title").order("title"),
     supabase.from("boards").select("id, name").order("name"),
     supabase.from("subjects").select("id, name").order("name"),
     supabase.from("topics").select("id, subject_id, name").order("name"),
+    supabase.from("alternatives").select("id, question_id, label, content, sort_order").order("sort_order"),
   ]);
 
-  const alternativeMap = new Map<string, string>();
+  const alternativesByQuestion = new Map<string, Map<string, string>>();
+  for (const alternative of (allAlternatives ?? []) as Alternative[]) {
+    const current = alternativesByQuestion.get(alternative.question_id) ?? new Map<string, string>();
+    current.set(alternative.label, alternative.content);
+    alternativesByQuestion.set(alternative.question_id, current);
+  }
 
   const messages: Record<string, string> = {
     salvo: "Questão salva. O gabarito foi atualizado.",
@@ -245,7 +252,7 @@ async function AdminQuestoesContent({
     "gabarito-erro": "Não foi possível gravar o gabarito. Confira as alternativas e tente novamente.",
   };
 
-  const loadError = questionsError || examsError || boardsError || subjectsError || topicsError;
+  const loadError = questionsError || examsError || boardsError || subjectsError || topicsError || allAlternativesError;
   const message = params.resultado ? messages[params.resultado] : undefined;
   const referenceData = [
     { label: "concurso", error: examsError },
@@ -306,14 +313,14 @@ async function AdminQuestoesContent({
           <h3 className="text-lg font-bold text-blue-950">Cadastrar questão</h3>
 
           <label className="block text-sm font-semibold text-slate-700">Enunciado *
-            <textarea name="statement" required maxLength={20000} rows={6} defaultValue={"" /* field omitted */ "statement")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Digite o enunciado completo da questão." />
+            <textarea name="statement" required maxLength={20000} rows={6} defaultValue="" className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Digite o enunciado completo da questão." />
           </label>
 
           <div className="grid gap-4 md:grid-cols-2">
-            {referenceSelect("exam_id", "Concurso", (exams ?? []) as Row[], "" /* field omitted */ "exam_id"))}
-            {referenceSelect("board_id", "Banca", (boards ?? []) as Row[], "" /* field omitted */ "board_id"))}
-            {referenceSelect("subject_id", "Disciplina", (subjects ?? []) as Row[], "" /* field omitted */ "subject_id"))}
-            {referenceSelect("topic_id", "Tópico", (topics ?? []) as Row[], "" /* field omitted */ "topic_id"))}
+            {referenceSelect("exam_id", "Concurso", (exams ?? []) as Row[], "" )}
+            {referenceSelect("board_id", "Banca", (boards ?? []) as Row[], "" )}
+            {referenceSelect("subject_id", "Disciplina", (subjects ?? []) as Row[], "" )}
+            {referenceSelect("topic_id", "Tópico", (topics ?? []) as Row[], "" )}
           </div>
           <p className="text-xs text-slate-500">O tópico deve pertencer à disciplina selecionada. Se necessário, deixe o tópico como “Não informado”.</p>
 
@@ -341,24 +348,24 @@ async function AdminQuestoesContent({
               {labels.map((label) => <option key={label} value={label}>{label}</option>)}
             </select>
           </label>
-          {null && <p className="text-xs text-amber-700"></p>}
+          
 
           <label className="block text-sm font-semibold text-slate-700">Explicação / comentário
-            <textarea name="explanation" maxLength={20000} rows={4} defaultValue={"" /* field omitted */ "explanation")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Explique por que a alternativa escolhida está correta." />
+            <textarea name="explanation" maxLength={20000} rows={4} defaultValue="" className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Explique por que a alternativa escolhida está correta." />
           </label>
 
           <div className="grid gap-4 md:grid-cols-2">
             <label className="block text-sm font-semibold text-slate-700">Fonte / identificação
-              <input name="source_label" maxLength={300} defaultValue={"" /* field omitted */ "source_label")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Ex.: PC-RO 2022 — Cebraspe" />
+              <input name="source_label" maxLength={300} defaultValue="" className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Ex.: PC-RO 2022 — Cebraspe" />
             </label>
             <label className="block text-sm font-semibold text-slate-700">Link da fonte (HTTPS)
-              <input name="source_url" type="url" defaultValue={"" /* field omitted */ "source_url")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="https://..." />
+              <input name="source_url" type="url" defaultValue={field(question, "source_url")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="https://..." />
             </label>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
             <label className="block text-sm font-semibold text-slate-700">Dificuldade
-              <select name="difficulty" defaultValue={"" /* field omitted */ "difficulty")} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
+              <select name="difficulty" defaultValue={field(question, "difficulty")} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
                 <option value="">Não informada</option>
                 <option value="easy">Fácil</option>
                 <option value="medium">Média</option>
@@ -374,7 +381,7 @@ async function AdminQuestoesContent({
           </div>
 
           <button className="rounded-lg bg-blue-950 px-6 py-3 font-bold text-white hover:bg-blue-900">
-            {null ? "Cadastrar questão"}
+            Cadastrar questão
           </button>
         </form>
 
@@ -416,7 +423,7 @@ async function AdminQuestoesContent({
                             {labels.map((label) => (
                               <label key={label} className="block text-sm font-semibold text-slate-700">
                                 Alternativa {label}{label !== "E" ? " *" : " (opcional)"}
-                                <textarea name={`alternative_${label}`} required={label !== "E"} maxLength={5000} rows={2} defaultValue="" className="mt-1 w-full rounded-lg border border-slate-300 p-3" />
+                                <textarea name={`alternative_${label}`} required={label !== "E"} maxLength={5000} rows={2} defaultValue={alternativesByQuestion.get(question.id)?.get(label) ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 p-3" />
                               </label>
                             ))}
                           </fieldset>
