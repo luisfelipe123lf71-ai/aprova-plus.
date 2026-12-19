@@ -134,7 +134,7 @@ function isValidHttpsUrl(value: string): boolean {
 export default function AdminConcursosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ resultado?: string; codigo?: string }>;
+  searchParams: Promise<{ resultado?: string; codigo?: string; concurso?: string }>;
 }) {
   return (
     <Suspense
@@ -174,13 +174,14 @@ async function AdminConcursosContent({
     const title = String(formData.get("title") ?? "").trim();
     const status = String(formData.get("status") ?? "");
     const id = String(formData.get("id") ?? "").trim();
+    const feedbackQuery = id ? `&concurso=${encodeURIComponent(id)}` : "";
 
     if (
       !title ||
       !statuses.some(([value]) => value === status) ||
       (id && !uuidPattern.test(id))
     ) {
-      redirect("/admin/concursos?resultado=dados-invalidos");
+      redirect(`/admin/concursos?resultado=dados-invalidos${feedbackQuery}`);
     }
 
     const nullable = (name: string) => {
@@ -194,7 +195,7 @@ async function AdminConcursosContent({
       (institutionId && !uuidPattern.test(institutionId)) ||
       (boardId && !uuidPattern.test(boardId))
     ) {
-      redirect("/admin/concursos?resultado=dados-invalidos");
+      redirect(`/admin/concursos?resultado=dados-invalidos${feedbackQuery}`);
     }
 
     const noticeUrl = nullable("notice_url");
@@ -203,7 +204,7 @@ async function AdminConcursosContent({
       (noticeUrl && !isValidHttpsUrl(noticeUrl)) ||
       (registrationUrl && !isValidHttpsUrl(registrationUrl))
     ) {
-      redirect("/admin/concursos?resultado=dados-invalidos");
+      redirect(`/admin/concursos?resultado=dados-invalidos${feedbackQuery}`);
     }
 
     const registrationStartsValue = nullable("registration_starts_at");
@@ -230,7 +231,7 @@ async function AdminConcursosContent({
         registrationEndsAt &&
         registrationStartsAt > registrationEndsAt)
     ) {
-      redirect("/admin/concursos?resultado=dados-invalidos");
+      redirect(`/admin/concursos?resultado=dados-invalidos${feedbackQuery}`);
     }
 
     const values = {
@@ -266,14 +267,14 @@ async function AdminConcursosContent({
     }
 
     if (!result.data) {
-      redirect("/admin/concursos?resultado=nao-encontrado");
+      redirect(`/admin/concursos?resultado=nao-encontrado${feedbackQuery}`);
     }
 
     if (result.data.board_id !== boardId) {
-      redirect("/admin/concursos?resultado=nao-confirmado");
+      redirect(`/admin/concursos?resultado=nao-confirmado${feedbackQuery}`);
     }
 
-    redirect("/admin/concursos?resultado=salvo");
+    redirect(`/admin/concursos?resultado=salvo${feedbackQuery}`);
   }
 
   const [
@@ -291,6 +292,8 @@ async function AdminConcursosContent({
   const params = await searchParams;
   const result = params.resultado;
   const errorCode = params.codigo;
+  const feedbackFor = (examId: string) =>
+    result && (!examId ? !params.concurso : params.concurso === examId);
   const referenceDataError = institutionsError || boardsError;
 
   function referenceSelect(
@@ -327,6 +330,21 @@ async function AdminConcursosContent({
         key={id || `new-${index}`}
         className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:grid-cols-2"
       >
+        {feedbackFor(id) && (
+          <div className="md:col-span-2">
+            {result === "salvo" ? (
+              <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">Concurso salvo.</p>
+            ) : result === "erro" ? (
+              <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Não foi possível salvar no banco de dados.{errorCode ? ` Código: ${errorCode}.` : ""}</p>
+            ) : result === "nao-encontrado" ? (
+              <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">O concurso não foi encontrado para atualização. Nenhuma alteração foi confirmada.</p>
+            ) : result === "nao-confirmado" ? (
+              <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">O banco recebeu a solicitação, mas não confirmou a banca selecionada. O concurso não será marcado como salvo.</p>
+            ) : result === "dados-invalidos" ? (
+              <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Revise os campos, URLs HTTPS e datas informadas.</p>
+            ) : null}
+          </div>
+        )}
         {id && <input type="hidden" name="id" value={id} />}
         <label className="block text-sm font-semibold text-slate-700 md:col-span-2">
           Título
@@ -466,32 +484,6 @@ async function AdminConcursosContent({
             Gerenciar concursos
           </h1>
         </div>
-        {result === "salvo" && (
-          <p role="status" className="rounded-xl bg-green-50 p-4 text-green-800">
-            Concurso salvo.
-          </p>
-        )}
-        {result === "erro" && (
-          <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">
-            Não foi possível salvar no banco de dados.
-            {errorCode ? ` Código: ${errorCode}.` : ""}
-          </p>
-        )}
-        {result === "nao-encontrado" && (
-          <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">
-            O concurso não foi encontrado para atualização. Nenhuma alteração foi confirmada.
-          </p>
-        )}
-        {result === "nao-confirmado" && (
-          <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">
-            O banco recebeu a solicitação, mas não confirmou a banca selecionada. O concurso não será marcado como salvo.
-          </p>
-        )}
-        {result === "dados-invalidos" && (
-          <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">
-            Revise os campos, URLs HTTPS e datas informadas.
-          </p>
-        )}
         {referenceDataError && (
           <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">
             Não foi possível carregar instituições ou bancas.
