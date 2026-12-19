@@ -12,11 +12,13 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
 
   async function handleLogin(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
+    setNotice("");
     setLoading(true);
 
     const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -66,6 +68,7 @@ export default function LoginPage() {
             <input
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="seu@email.com"
@@ -74,12 +77,21 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-semibold text-slate-700">
-              Senha
-            </label>
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <label className="block text-sm font-semibold text-slate-700">
+                Senha
+              </label>
+              <Link
+                href="/recuperar-senha"
+                className="text-sm font-semibold text-blue-800 hover:underline"
+              >
+                Esqueci minha senha
+              </Link>
+            </div>
             <input
               type="password"
               required
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Sua senha"
@@ -88,8 +100,14 @@ export default function LoginPage() {
           </div>
 
           {error && (
-            <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+            <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
               {error}
+            </p>
+          )}
+
+          {notice && (
+            <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">
+              {notice}
             </p>
           )}
 
@@ -102,9 +120,19 @@ export default function LoginPage() {
           </button>
         </form>
 
+        <p className="mt-6 text-center text-sm text-slate-600">
+          Não tem login?{" "}
+          <Link
+            href="/cadastro"
+            className="font-bold text-blue-800 hover:underline"
+          >
+            Cadastre-se
+          </Link>
+        </p>
+
         <Link
           href="/"
-          className="mt-6 block text-center text-sm font-semibold text-blue-800"
+          className="mt-5 block text-center text-sm font-semibold text-blue-800"
         >
           Voltar ao início
         </Link>
