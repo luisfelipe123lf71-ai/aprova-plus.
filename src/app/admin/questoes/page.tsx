@@ -1,0 +1,409 @@
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { redirect } from "next/navigation";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+
+type Row = { id: string; [key: string]: unknown };
+type Alternative = {
+  id: string;
+  question_id: string;
+  label: string;
+  content: string;
+  sort_order: number;
+};
+
+const labels = ["A", "B", "C", "D", "E"] as const;
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function field(row: Row | null | undefined, name: string): string {
+  const value = row?.[name];
+  return typeof value === "string" ? value : "";
+}
+
+function validHttpsUrl(value: string): boolean {
+  if (!value) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !!url.hostname && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+function optionLabel(row: Row): string {
+  return field(row, "name") || field(row, "title") || row.id;
+}
+
+export default function AdminQuestoesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ editar?: string; resultado?: string; codigo?: string }>;
+}) {
+  return (
+    <Suspense fallback={<main className="p-8">Carregando questões...</main>}>
+      <AdminQuestoesContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function AdminQuestoesContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ editar?: string; resultado?: string; codigo?: string }>;
+}) {
+  await connection();
+  const supabase = await createClient();
+  const { data: authData, error: authError } = await supabase.auth.getClaims();
+
+  if (authError || !authData?.claims) redirect("/login");
+  if (authData.claims.app_metadata?.role !== "admin") redirect("/");
+
+  async function saveQuestion(formData: FormData) {
+    "use server";
+
+    const client = await createClient();
+    const { data: claimsData, error: claimsError } = await client.auth.getClaims();
+    if (claimsError || !claimsData?.claims) redirect("/login");
+    if (claimsData.claims.app_metadata?.role !== "admin") redirect("/");
+
+    const id = String(formData.get("id") ?? "").trim();
+    const statement = String(formData.get("statement") ?? "").trim();
+    const explanation = String(formData.get("explanation") ?? "").trim();
+    const difficulty = String(formData.get("difficulty") ?? "");
+    const examId = String(formData.get("exam_id") ?? "").trim();
+    const boardId = String(formData.get("board_id") ?? "").trim();
+    const subjectId = String(formData.get("subject_id") ?? "").trim();
+    const topicId = String(formData.get("topic_id") ?? "").trim();
+    const sourceLabel = String(formData.get("source_label") ?? "").trim();
+    const sourceUrl = String(formData.get("source_url") ?? "").trim();
+    const isPublished = String(formData.get("is_published") ?? "false") === "true";
+    const correctLabel = String(formData.get("correct_label") ?? "").trim();
+
+    const answers = labels.slice(0, 4).map((label) => ({
+      label,
+      content: String(formData.get(`alternative_${label}`) ?? "").trim(),
+    }));
+    const fifth = String(formData.get("alternative_E") ?? "").trim();
+    if (fifth) answers.push({ label: "E", content: fifth });
+
+    if (
+      (id && !uuidPattern.test(id)) ||
+      !statement ||
+      statement.length > 20000 ||
+      explanation.length > 20000 ||
+      sourceLabel.length > 300 ||
+      !validHttpsUrl(sourceUrl) ||
+      !["", "easy", "medium", "hard"].includes(difficulty) ||
+      !answers.every((answer) => answer.content && answer.content.length <= 5000) ||
+      !answers.some((answer) => answer.label === correctLabel) ||
+      (examId && !uuidPattern.test(examId)) ||
+      (boardId && !uuidPattern.test(boardId)) ||
+      (subjectId && !uuidPattern.test(subjectId)) ||
+      (topicId && !uuidPattern.test(topicId)) ||
+      (topicId && !subjectId)
+    ) {
+      redirect("/admin/questoes?resultado=dados-invalidos");
+    }
+
+    if (topicId) {
+      const { data: topic, error: topicError } = await client
+        .from("topics")
+        .select("id")
+        .eq("id", topicId)
+        .eq("subject_id", subjectId)
+        .maybeSingle();
+      if (topicError || !topic) redirect("/admin/questoes?resultado=topico-invalido");
+    }
+
+    const values = {
+      statement,
+      explanation: explanation || null,
+      difficulty: difficulty || null,
+      exam_id: examId || null,
+      board_id: boardId || null,
+      subject_id: subjectId || null,
+      topic_id: topicId || null,
+      source_label: sourceLabel || null,
+      source_url: sourceUrl || null,
+      is_published: isPublished,
+    };
+
+    let questionId = id;
+    if (id) {
+      const { data: updated, error: updateError } = await client
+        .from("questions")
+        .update(values)
+        .eq("id", id)
+        .select("id")
+        .maybeSingle();
+      if (updateError) redirect("/admin/questoes?resultado=erro");
+      if (!updated) redirect("/admin/questoes?resultado=nao-encontrada");
+    } else {
+      const { data: created, error: insertError } = await client
+        .from("questions")
+        .insert(values)
+        .select("id")
+        .single();
+      if (insertError || !created) redirect("/admin/questoes?resultado=erro");
+      questionId = created.id;
+    }
+
+    const { data: oldAlternatives, error: alternativesReadError } = await client
+      .from("alternatives")
+      .select("id, label, content, sort_order")
+      .eq("question_id", questionId);
+    if (alternativesReadError) redirect("/admin/questoes?resultado=alternativas-erro");
+
+    const existing = (oldAlternatives ?? []) as Alternative[];
+    const savedIds: Record<string, string> = {};
+
+    for (const answer of answers) {
+      const old = existing.find((item) => item.label === answer.label);
+      if (old) {
+        const { data: updated, error: updateError } = await client
+          .from("alternatives")
+          .update({ content: answer.content, sort_order: labels.indexOf(answer.label as (typeof labels)[number]) + 1 })
+          .eq("id", old.id)
+          .eq("question_id", questionId)
+          .select("id")
+          .maybeSingle();
+        if (updateError || !updated) redirect("/admin/questoes?resultado=alternativas-erro");
+        savedIds[answer.label] = updated.id;
+      } else {
+        const { data: inserted, error: insertError } = await client
+          .from("alternatives")
+          .insert({
+            question_id: questionId,
+            label: answer.label,
+            content: answer.content,
+            sort_order: labels.indexOf(answer.label as (typeof labels)[number]) + 1,
+          })
+          .select("id")
+          .single();
+        if (insertError || !inserted) redirect("/admin/questoes?resultado=alternativas-erro");
+        savedIds[answer.label] = inserted.id;
+      }
+    }
+
+    const correctAlternativeId = savedIds[correctLabel];
+    const { error: answerKeyError } = await client.rpc("admin_set_question_answer_key", {
+      p_question_id: questionId,
+      p_correct_alternative_id: correctAlternativeId,
+    });
+    if (answerKeyError) redirect("/admin/questoes?resultado=gabarito-erro");
+
+    const obsoleteIds = existing
+      .filter((item) => !answers.some((answer) => answer.label === item.label))
+      .map((item) => item.id);
+    if (obsoleteIds.length) {
+      const { error: deleteError } = await client
+        .from("alternatives")
+        .delete()
+        .in("id", obsoleteIds)
+        .eq("question_id", questionId);
+      if (deleteError) redirect("/admin/questoes?resultado=alternativas-erro");
+    }
+
+    redirect("/admin/questoes?resultado=salvo");
+  }
+
+  const params = await searchParams;
+  const [
+    { data: questions, error: questionsError },
+    { data: exams, error: examsError },
+    { data: boards, error: boardsError },
+    { data: subjects, error: subjectsError },
+    { data: topics, error: topicsError },
+  ] = await Promise.all([
+    supabase.from("questions").select("id, statement, explanation, difficulty, exam_id, board_id, subject_id, topic_id, source_label, source_url, is_published, created_at").order("created_at", { ascending: false }),
+    supabase.from("exams").select("id, title").order("title"),
+    supabase.from("boards").select("id, name").order("name"),
+    supabase.from("subjects").select("id, name").order("name"),
+    supabase.from("topics").select("id, subject_id, name").order("name"),
+  ]);
+
+  const selectedId = params.editar && uuidPattern.test(params.editar) ? params.editar : "";
+  const selectedQuestion = ((questions ?? []) as Row[]).find((item) => item.id === selectedId) ?? null;
+  const { data: selectedAlternatives, error: selectedAlternativesError } = selectedId
+    ? await supabase.from("alternatives").select("id, question_id, label, content, sort_order").eq("question_id", selectedId).order("sort_order")
+    : { data: [], error: null };
+  const alternativeMap = new Map(
+    ((selectedAlternatives ?? []) as Alternative[]).map((item) => [item.label, item.content]),
+  );
+
+  const messages: Record<string, string> = {
+    salvo: "Questão salva. O gabarito foi atualizado.",
+    "dados-invalidos": "Preencha o enunciado, as alternativas A–D e escolha um gabarito válido. A alternativa E é opcional.",
+    "topico-invalido": "O tópico selecionado não pertence à disciplina escolhida.",
+    erro: "Não foi possível salvar a questão.",
+    "nao-encontrada": "A questão que você tentou editar não foi encontrada.",
+    "alternativas-erro": "A questão foi salva, mas houve uma falha ao atualizar as alternativas. Revise e salve novamente.",
+    "gabarito-erro": "Não foi possível gravar o gabarito. Confira as alternativas e tente novamente.",
+  };
+
+  const loadError = questionsError || examsError || boardsError || subjectsError || topicsError;
+  const message = params.resultado ? messages[params.resultado] : undefined;
+  const referenceData = [
+    { label: "concurso", error: examsError },
+    { label: "banca", error: boardsError },
+    { label: "disciplina", error: subjectsError },
+    { label: "tópico", error: topicsError },
+  ].find((item) => item.error);
+
+  function referenceSelect(
+    name: "exam_id" | "board_id" | "subject_id" | "topic_id",
+    label: string,
+    rows: Row[],
+    selected: string,
+  ) {
+    return (
+      <label className="block text-sm font-semibold text-slate-700">
+        {label}
+        <select name={name} defaultValue={selected} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
+          <option value="">Não informado</option>
+          {rows.map((row) => (
+            <option key={row.id} value={row.id}>
+              {optionLabel(row)}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-slate-100">
+      <header className="bg-blue-950 px-6 py-5 text-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
+          <div>
+            <p className="text-2xl font-extrabold">Aprova<span className="text-amber-400">+</span></p>
+            <p className="mt-1 text-sm text-blue-200">Gerenciamento de questões</p>
+          </div>
+          <Link href="/admin" className="text-sm font-semibold underline">Voltar ao painel</Link>
+        </div>
+      </header>
+
+      <section className="mx-auto max-w-6xl space-y-8 px-6 py-10">
+        <div>
+          <p className="font-bold uppercase tracking-widest text-amber-600">Administração</p>
+          <h1 className="mt-2 text-3xl font-extrabold text-blue-950">Banco de questões</h1>
+          <p className="mt-2 text-slate-600">Cadastre questões, alternativas, gabaritos e explicações.</p>
+        </div>
+
+        {message && <p role="status" className="rounded-xl bg-blue-50 p-4 text-sm text-blue-950">{message}</p>}
+        {loadError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">Não foi possível carregar todos os dados. Verifique as tabelas e tente atualizar a página.</p>}
+        {selectedAlternativesError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">Não foi possível carregar as alternativas desta questão.</p>}
+        {referenceData && <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Não foi possível carregar {referenceData.label}s. O cadastro pode ficar incompleto.</p>}
+
+        <form action={saveQuestion} className="space-y-5 rounded-2xl bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-bold text-blue-950">{selectedQuestion ? "Editar questão" : "Cadastrar questão"}</h2>
+            {selectedQuestion && <Link href="/admin/questoes" className="text-sm font-semibold text-blue-800 underline">Cancelar edição</Link>}
+          </div>
+          {selectedQuestion && <input type="hidden" name="id" value={selectedQuestion.id} />}
+
+          <label className="block text-sm font-semibold text-slate-700">Enunciado *
+            <textarea name="statement" required maxLength={20000} rows={6} defaultValue={field(selectedQuestion, "statement")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Digite o enunciado completo da questão." />
+          </label>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {referenceSelect("exam_id", "Concurso", (exams ?? []) as Row[], field(selectedQuestion, "exam_id"))}
+            {referenceSelect("board_id", "Banca", (boards ?? []) as Row[], field(selectedQuestion, "board_id"))}
+            {referenceSelect("subject_id", "Disciplina", (subjects ?? []) as Row[], field(selectedQuestion, "subject_id"))}
+            {referenceSelect("topic_id", "Tópico", (topics ?? []) as Row[], field(selectedQuestion, "topic_id"))}
+          </div>
+          <p className="text-xs text-slate-500">O tópico deve pertencer à disciplina selecionada. Se necessário, deixe o tópico como “Não informado”.</p>
+
+          <fieldset className="space-y-3">
+            <legend className="text-sm font-bold text-blue-950">Alternativas</legend>
+            {labels.map((label) => (
+              <label key={label} className="block text-sm font-semibold text-slate-700">
+                Alternativa {label}{label !== "E" ? " *" : " (opcional)"}
+                <textarea
+                  name={`alternative_${label}`}
+                  required={label !== "E"}
+                  maxLength={5000}
+                  rows={2}
+                  defaultValue={alternativeMap.get(label) ?? ""}
+                  className="mt-1 w-full rounded-lg border border-slate-300 p-3"
+                  placeholder={label === "E" ? "Preencha somente se a questão tiver cinco alternativas." : `Texto da alternativa ${label}`}
+                />
+              </label>
+            ))}
+          </fieldset>
+
+          <label className="block text-sm font-semibold text-slate-700">Gabarito *
+            <select name="correct_label" required defaultValue="" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
+              <option value="" disabled>Selecione a alternativa correta</option>
+              {labels.map((label) => <option key={label} value={label}>{label}</option>)}
+            </select>
+          </label>
+          {selectedQuestion && <p className="text-xs text-amber-700">Por segurança, selecione novamente o gabarito ao editar. O gabarito anterior não é exposto na tela administrativa.</p>}
+
+          <label className="block text-sm font-semibold text-slate-700">Explicação / comentário
+            <textarea name="explanation" maxLength={20000} rows={4} defaultValue={field(selectedQuestion, "explanation")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Explique por que a alternativa escolhida está correta." />
+          </label>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="block text-sm font-semibold text-slate-700">Fonte / identificação
+              <input name="source_label" maxLength={300} defaultValue={field(selectedQuestion, "source_label")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Ex.: PC-RO 2022 — Cebraspe" />
+            </label>
+            <label className="block text-sm font-semibold text-slate-700">Link da fonte (HTTPS)
+              <input name="source_url" type="url" defaultValue={field(selectedQuestion, "source_url")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="https://..." />
+            </label>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="block text-sm font-semibold text-slate-700">Dificuldade
+              <select name="difficulty" defaultValue={field(selectedQuestion, "difficulty")} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
+                <option value="">Não informada</option>
+                <option value="easy">Fácil</option>
+                <option value="medium">Média</option>
+                <option value="hard">Difícil</option>
+              </select>
+            </label>
+            <label className="block text-sm font-semibold text-slate-700">Disponibilidade
+              <select name="is_published" defaultValue={selectedQuestion && field(selectedQuestion, "is_published") === "true" ? "true" : "false"} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
+                <option value="false">Salvar como rascunho</option>
+                <option value="true">Publicar para os alunos</option>
+              </select>
+            </label>
+          </div>
+
+          <button className="rounded-lg bg-blue-950 px-6 py-3 font-bold text-white hover:bg-blue-900">
+            {selectedQuestion ? "Salvar alterações" : "Cadastrar questão"}
+          </button>
+        </form>
+
+        <section className="space-y-4">
+          <h2 className="text-xl font-bold text-blue-950">Questões cadastradas</h2>
+          {questionsError ? (
+            <p className="rounded-xl bg-white p-5 text-slate-600">A lista de questões não pôde ser carregada.</p>
+          ) : questions?.length ? (
+            <div className="space-y-3">
+              {(questions as Row[]).map((question) => (
+                <article key={question.id} className="rounded-xl bg-white p-5 shadow-sm">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-blue-950">{field(question, "statement").slice(0, 220)}{field(question, "statement").length > 220 ? "…" : ""}</p>
+                      <p className="mt-2 text-xs text-slate-500">
+                        {field(question, "is_published") === "true" ? "Publicada" : "Rascunho"}
+                        {" · "}
+                        {field(question, "difficulty") || "Dificuldade não informada"}
+                      </p>
+                    </div>
+                    <Link href={`/admin/questoes?editar=${question.id}`} className="shrink-0 rounded-lg border border-blue-900 px-4 py-2 text-sm font-semibold text-blue-950">Editar</Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-600">Nenhuma questão cadastrada.</p>
+          )}
+        </section>
+      </section>
+    </main>
+  );
+}
