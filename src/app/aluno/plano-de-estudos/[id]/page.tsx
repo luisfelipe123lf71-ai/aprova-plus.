@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import SubjectTopicFields from "./subject-topic-fields";
 import SessionContentManager from "./session-content-manager";
 import QuestionPractice, { type PracticeQuestion } from "../../questoes/question-practice";
+import OpenSessionFromHash from "./open-session-from-hash";
 import {
   deleteStudySession,
   saveStudyPlan,
@@ -176,6 +177,7 @@ async function PlanoEstudosContent({
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
+      <OpenSessionFromHash />
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-5 sm:px-6">
           <Link href="/" className="text-2xl font-extrabold text-blue-950">Aprova<span className="text-amber-500">+</span></Link>
@@ -264,7 +266,7 @@ async function PlanoEstudosContent({
                 const topic = Array.isArray(session.topic) ? session.topic[0] : session.topic;
                 const completed = Boolean(session.completed_at);
                 return (
-                  <details key={session.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <details id={`sessao-${session.id}`} key={session.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                     <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3">
                       <span>
                         <span className="block font-bold text-blue-950">{subject?.name ?? "Estudo livre"}{topic?.name ? ` · ${topic.name}` : ""}</span>

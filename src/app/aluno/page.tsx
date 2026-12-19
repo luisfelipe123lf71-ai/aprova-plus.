@@ -21,11 +21,12 @@ function getStringField(record: JoinedRecord | null, field: string): string | nu
 }
 function formatDate(value: unknown, withTime = false): string {
   if (typeof value !== "string") return "Data não disponível";
-  const date = new Date(value);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T12:00:00Z`) : new Date(value);
   if (Number.isNaN(date.getTime())) return "Data não disponível";
   return date.toLocaleString("pt-BR", {
     dateStyle: "medium",
     ...(withTime ? { timeStyle: "short" as const } : {}),
+    timeZone: "America/Manaus",
   });
 }
 async function getCompletedMinutes(
@@ -71,8 +72,9 @@ async function AlunoContent() {
   const [plansResult, completedResult, activitiesResult] = await Promise.all([
     supabase.from("study_plans").select("*, exam:exams(id, title, status, registration_ends_at, exam_date)").eq("user_id", userId),
     getCompletedMinutes(supabase, userId),
-    supabase.from("study_sessions").select("planned_for, subject_id, subject:subjects(*)")
+    supabase.from("study_sessions").select("id, planned_for, subject_id, study_plan_id, activity_type, status, subject:subjects(name), plan:study_plans(title)")
       .eq("user_id", userId).is("completed_at", null).gt("planned_for", now)
+      .or("status.is.null,status.neq.cancelled")
       .order("planned_for", { ascending: true }).limit(5),
   ]);
 
@@ -170,16 +172,27 @@ async function AlunoContent() {
               {activities.map((activity, index) => {
                 const subject = getJoinedRecord(activity.subject);
                 const subjectTitle = getStringField(subject, "name") ?? getStringField(subject, "title");
-                return (
-                  <article key={`${String(activity.planned_for)}-${String(activity.subject_id ?? index)}`} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                const cardClassName = "flex min-w-0 flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5";
+                const cardContent = (
+                  <>
                     <div className="flex min-w-0 items-start gap-3">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700" aria-hidden="true">▣</span>
                       <div className="min-w-0">
                         <p className="break-words font-bold text-blue-950">{subjectTitle ?? "Atividade de estudo"}</p>
-                        <p className="mt-1 text-xs text-slate-500">Atividade agendada</p>
+                        <p className="mt-1 text-xs text-slate-500">{getStringField(getJoinedRecord(activity.plan), "title") ?? "Atividade sem plano associado"} · {({ general: "Estudo geral", reading: "Leitura", questions: "Questões", mock_exam: "Simulado", past_exam: "Prova anterior", mixed: "Atividade mista" } as Record<string, string>)[String(activity.activity_type ?? "general")] ?? "Estudo geral"}</p>
                       </div>
                     </div>
                     <p className="shrink-0 text-sm font-semibold text-slate-600 sm:text-right">{formatDate(activity.planned_for, true)}</p>
+                  </>
+                );
+                const activityKey = String(activity.id ?? String(activity.planned_for) + "-" + String(activity.subject_id ?? index));
+                return activity.study_plan_id ? (
+                  <Link key={activityKey} href={"/aluno/plano-de-estudos/" + activity.study_plan_id + "#sessao-" + activity.id} className={cardClassName + " transition hover:border-blue-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500"} aria-label={`Abrir atividade ${subjectTitle ?? "de estudo"}`}>
+                    {cardContent}
+                  </Link>
+                ) : (
+                  <article key={activityKey} className={cardClassName} aria-label="Atividade sem plano associado">
+                    {cardContent}
                   </article>
                 );
               })}
@@ -223,8 +236,8 @@ async function AlunoContent() {
 
         <section id="concursos-acompanhados" className="scroll-mt-24">
           <div className="mb-4">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-600">Fique por dentro</p>
-            <h2 className="mt-1 text-xl font-extrabold text-blue-950 sm:text-2xl">Concursos acompanhados</h2>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-600">Seus objetivos</p>
+            <h2 className="mt-1 text-xl font-extrabold text-blue-950 sm:text-2xl">Concursos dos seus planos</h2>
           </div>
           {plansResult.error ? <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800">Não foi possível carregar os concursos associados aos planos.</p> :
           examsById.size > 0 ? (
@@ -252,7 +265,7 @@ async function AlunoContent() {
             <Link href="/aluno/desempenho" className="flex min-h-12 items-center justify-between rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold text-blue-950 transition hover:bg-slate-50">Meu desempenho <span aria-hidden="true">→</span></Link>
             <Link href="/aluno/materiais" className="flex min-h-12 items-center justify-between rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold text-blue-950 transition hover:bg-slate-50">Materiais de estudo <span aria-hidden="true">→</span></Link>
             <Link href="/concursos" className="flex min-h-12 items-center justify-between rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold text-blue-950 transition hover:bg-slate-50">Catálogo de concursos <span aria-hidden="true">→</span></Link>
-            <Link href="/aluno/simulados" className="flex min-h-12 items-center justify-between rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold text-blue-950 transition hover:bg-slate-50">Ver simulados <span aria-hidden="true">→</span></Link>
+            <Link href="#planos" className="flex min-h-12 items-center justify-between rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold text-blue-950 transition hover:bg-slate-50">Meus planos de estudo <span aria-hidden="true">→</span></Link>
           </nav>
         </section>
       </div>
