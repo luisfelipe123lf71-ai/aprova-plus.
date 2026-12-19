@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { ClearActionQuery } from "@/components/clear-action-query";
+import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
 
 function adminRedirect(path: string): never {
   redirect(path, "replace");
@@ -98,11 +99,30 @@ async function BancasContent({
     adminRedirect("/admin/bancas?resultado=salvo");
   }
 
+  async function deleteBoard(formData: FormData) {
+    "use server";
+    const client = await createClient();
+    const { data: claimsData, error: claimsError } = await client.auth.getClaims();
+    if (claimsError || !claimsData?.claims) adminRedirect("/login");
+    if (claimsData.claims.app_metadata?.role !== "admin") adminRedirect("/");
+
+    const id = String(formData.get("id") ?? "").trim();
+    if (!uuidPattern.test(id)) adminRedirect("/admin/bancas?resultado=dados-invalidos");
+
+    const { data: deleted, error: deleteError } = await client
+      .from("boards").delete().eq("id", id).select("id").maybeSingle();
+    if (deleteError) adminRedirect("/admin/bancas?resultado=erro-excluir");
+    if (!deleted) adminRedirect("/admin/bancas?resultado=nao-encontrada");
+    adminRedirect("/admin/bancas?resultado=excluida");
+  }
+
   const messages: Record<string, string> = {
     salvo: "Banca salva com sucesso.",
     "dados-invalidos": "Confira os campos. Nome é obrigatório e o endereço deve usar HTTPS.",
     "nao-encontrada": "A banca que você tentou editar não foi encontrada.",
     erro: "Não foi possível salvar. Verifique se já existe uma banca com esse nome.",
+    excluida: "Banca excluída com sucesso.",
+    "erro-excluir": "Não foi possível excluir a banca. Ela pode estar vinculada a concursos ou outras informações.",
   };
   const message = params.resultado ? messages[params.resultado] : undefined;
 
@@ -162,6 +182,10 @@ async function BancasContent({
                   <textarea name="description" maxLength={2000} rows={2} defaultValue={board.description ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 p-2" />
                 </label>
                 <div className="flex items-end"><button className="w-full rounded-lg bg-blue-950 px-4 py-2 font-semibold text-white">Salvar edição</button></div>
+                </form>
+                <form action={deleteBoard} className="mt-3 flex justify-end">
+                  <input type="hidden" name="id" value={board.id} />
+                  <ConfirmDeleteButton />
                 </form>
               </details>
             ))}
