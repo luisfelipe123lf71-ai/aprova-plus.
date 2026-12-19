@@ -75,7 +75,7 @@ export async function saveMockExam(formData: FormData) {
 
   let mockId = id;
   if (id) {
-    const { data: updated, error } = await client.from("mock_exams").update(values).eq("id", id).select("id").maybeSingle();
+    const { data: updated, error } = await client.from("mock_exams").update({ ...values, status: "draft" }).eq("id", id).select("id").maybeSingle();
     if (error) result("erro");
     if (!updated) result("nao-encontrado");
   } else {
