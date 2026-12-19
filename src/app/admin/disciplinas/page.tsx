@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { ClearActionQuery } from "@/components/clear-action-query";
+import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
 
 function adminRedirect(path: string): never {
   redirect(path, "replace");
@@ -62,6 +63,23 @@ async function DisciplinasContent({
     adminRedirect("/admin/disciplinas?resultado=salvo");
   }
 
+  async function deleteSubject(formData: FormData) {
+    "use server";
+    const client = await createClient();
+    const { data, error } = await client.auth.getClaims();
+    if (error || !data?.claims) adminRedirect("/login");
+    if (data.claims.app_metadata?.role !== "admin") adminRedirect("/");
+
+    const id = String(formData.get("id") ?? "").trim();
+    if (!uuidPattern.test(id)) adminRedirect("/admin/disciplinas?resultado=dados-invalidos");
+
+    const { data: deleted, error: deleteError } = await client
+      .from("subjects").delete().eq("id", id).select("id").maybeSingle();
+    if (deleteError) adminRedirect("/admin/disciplinas?resultado=erro-excluir");
+    if (!deleted) adminRedirect("/admin/disciplinas?resultado=nao-encontrada");
+    adminRedirect("/admin/disciplinas?resultado=excluida");
+  }
+
   const params = await searchParams;
   const { data: subjects, error } = await supabase
     .from("subjects").select("id, name, description").order("name");
@@ -71,6 +89,8 @@ async function DisciplinasContent({
     "dados-invalidos": "Informe um nome válido. A descrição pode ter até 2.000 caracteres.",
     "nao-encontrada": "A disciplina selecionada não foi encontrada.",
     erro: "Não foi possível salvar a disciplina. Verifique se já existe uma disciplina com esse nome.",
+    excluida: "Disciplina excluída com sucesso.",
+    "erro-excluir": "Não foi possível excluir a disciplina porque ela pode estar vinculada a questões, tópicos ou materiais.",
   };
 
   return (
@@ -115,6 +135,10 @@ async function DisciplinasContent({
                 <textarea name="description" maxLength={2000} rows={3} defaultValue={subject.description ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3" />
               </label>
               <button className="rounded-lg bg-blue-950 px-5 py-3 font-semibold text-white">Salvar alterações</button>
+            </form>
+            <form action={deleteSubject} className="mt-3 flex justify-end">
+              <input type="hidden" name="id" value={subject.id} />
+              <ConfirmDeleteButton />
             </form>
           </details>)}</div> : <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-600">Nenhuma disciplina cadastrada. Use o formulário acima para começar.</p>}
         </section>
