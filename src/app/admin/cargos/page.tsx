@@ -220,6 +220,7 @@ async function CargosContent({
           )}
           <div className="space-y-5">
             {((positions ?? []) as Position[]).map((position) => (
+              <>
               <details key={position.id} open={params.cargo === position.id && params.resultado !== "salvo" && params.resultado !== "excluido"} className="border-t border-slate-200 pt-5">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg p-2 font-semibold text-blue-950 hover:bg-slate-50">
                   <span>{position.title}</span>
@@ -265,6 +266,7 @@ async function CargosContent({
                   {messages[params.resultado]}
                 </p>
               )}
+              </>
             ))}
           </div>
         </div>
