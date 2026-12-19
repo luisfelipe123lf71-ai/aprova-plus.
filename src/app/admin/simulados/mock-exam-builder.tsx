@@ -42,9 +42,15 @@ export default function MockExamBuilder({
     );
   }, [questions, examId, search]);
 
-  const selected = selectedIds
-    .map((id) => questions.find((question) => question.id === id))
-    .filter((question): question is MockQuestionOption => Boolean(question));
+  const selected = selectedIds.map((id) =>
+    questions.find((question) => question.id === id) ?? {
+      id,
+      examId,
+      statement: "Questão indisponível (não publicada ou fora da lista). Remova-a antes de salvar.",
+      subjectName: "Questão indisponível",
+      difficulty: null,
+    }
+  );
 
   function toggle(id: string, checked: boolean) {
     setSelectedIds((current) => checked
@@ -128,6 +134,7 @@ export default function MockExamBuilder({
                 <span className="flex shrink-0 flex-col gap-1">
                   <button type="button" onClick={() => move(index, -1)} disabled={index === 0} aria-label="Mover questão para cima" className="rounded border border-slate-300 px-2 py-1 text-xs disabled:opacity-30">↑</button>
                   <button type="button" onClick={() => move(index, 1)} disabled={index === selected.length - 1} aria-label="Mover questão para baixo" className="rounded border border-slate-300 px-2 py-1 text-xs disabled:opacity-30">↓</button>
+                  <button type="button" onClick={() => setSelectedIds((current) => current.filter((item) => item !== question.id))} aria-label="Remover questão do simulado" className="rounded border border-red-200 px-2 py-1 text-xs text-red-700">×</button>
                 </span>
               </li>
             ))}
