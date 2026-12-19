@@ -359,13 +359,13 @@ async function AdminQuestoesContent({
               <input name="source_label" maxLength={300} defaultValue="" className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Ex.: PC-RO 2022 — Cebraspe" />
             </label>
             <label className="block text-sm font-semibold text-slate-700">Link da fonte (HTTPS)
-              <input name="source_url" type="url" defaultValue={field(question, "source_url")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="https://..." />
+              <input name="source_url" type="url" defaultValue="" className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="https://..." />
             </label>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
             <label className="block text-sm font-semibold text-slate-700">Dificuldade
-              <select name="difficulty" defaultValue={field(question, "difficulty")} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
+              <select name="difficulty" defaultValue="" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
                 <option value="">Não informada</option>
                 <option value="easy">Fácil</option>
                 <option value="medium">Média</option>
