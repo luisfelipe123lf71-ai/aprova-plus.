@@ -222,20 +222,6 @@ async function MateriaisContent({
   }
 
   const materialRows = (materials ?? []) as Material[];
-  const selectedId = params.editar && uuidPattern.test(params.editar) ? params.editar : "";
-  const selectedMaterial = materialRows.find((item) => item.id === selectedId);
-  const selected = selectedMaterial ? {
-    id: selectedMaterial.id,
-    title: displayTitle(selectedMaterial),
-    description: selectedMaterial.description,
-    material_kind: kindOf(selectedMaterial),
-    url: selectedMaterial.url,
-    storage_path: selectedMaterial.storage_path,
-    subject_id: selectedMaterial.subject_id,
-    topic_id: selectedMaterial.topic_id,
-    is_published: selectedMaterial.is_published,
-  } : null;
-
   const signedMaterials = await Promise.all(materialRows.map(async (material) => {
     if (!material.storage_path) return { material, fileUrl: null as string | null };
     const { data } = await supabase.storage.from(BUCKET).createSignedUrl(material.storage_path, 60 * 60);
@@ -280,12 +266,17 @@ async function MateriaisContent({
         {materialsError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">Não foi possível carregar os materiais.</p>}
         {(subjectsError || topicsError) && <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Não foi possível carregar todas as disciplinas e tópicos.</p>}
 
-        <MaterialForm
-          action={saveMaterial}
-          subjects={(subjects ?? []) as { id: string; name: string }[]}
-          topics={(topics ?? []) as { id: string; subject_id: string; name: string }[]}
-          selected={selected}
-        />
+        <details className="rounded-2xl bg-white p-6 shadow-sm">
+          <summary className="cursor-pointer list-none text-xl font-bold text-blue-950">Cadastrar material <span className="float-right text-sm text-blue-700">+</span></summary>
+          <div className="mt-4">
+            <MaterialForm
+              action={saveMaterial}
+              subjects={(subjects ?? []) as { id: string; name: string }[]}
+              topics={(topics ?? []) as { id: string; subject_id: string; name: string }[]}
+              selected={null}
+            />
+          </div>
+        </details>
 
         <section className="space-y-4">
           <h2 className="text-xl font-bold text-blue-950">Materiais cadastrados</h2>
@@ -304,7 +295,27 @@ async function MateriaisContent({
                       {material.storage_path && !fileUrl && <p className="mt-2 text-xs text-red-700">Arquivo armazenado, mas não foi possível gerar o link temporário.</p>}
                     </div>
                     <div className="flex gap-2">
-                      <Link href={`/admin/materiais?editar=${material.id}`} className="rounded-lg border border-blue-900 px-4 py-2 text-sm font-semibold text-blue-950">Editar</Link>
+                      <details className="min-w-0 flex-1">
+                        <summary className="cursor-pointer list-none rounded-lg border border-blue-900 px-4 py-2 text-center text-sm font-semibold text-blue-950">Editar</summary>
+                        <div className="mt-4">
+                          <MaterialForm
+                            action={saveMaterial}
+                    subjects={(subjects ?? []) as { id: string; name: string }[]}
+                    topics={(topics ?? []) as { id: string; subject_id: string; name: string }[]}
+                    selected={{
+                      id: material.id,
+                      title: displayTitle(material),
+                      description: material.description,
+                      material_kind: kindOf(material),
+                      url: material.url,
+                      storage_path: material.storage_path,
+                      subject_id: material.subject_id,
+                      topic_id: material.topic_id,
+                      is_published: material.is_published,
+                    }}
+                          />
+                        </div>
+                      </details>
                       <form action={deleteMaterial}>
                         <input type="hidden" name="id" value={material.id} />
                         <ConfirmDeleteButton />
