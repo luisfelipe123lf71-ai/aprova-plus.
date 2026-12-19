@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { ClearActionQuery } from "@/components/clear-action-query";
 
 type Row = { id: string; [key: string]: unknown };
 
@@ -174,7 +175,7 @@ async function AdminConcursosContent({
     const title = String(formData.get("title") ?? "").trim();
     const status = String(formData.get("status") ?? "");
     const id = String(formData.get("id") ?? "").trim();
-    const feedbackQuery = id ? `&concurso=${encodeURIComponent(id)}` : "";
+    const feedbackQuery = id ? `&concurso=${encodeURIComponent(id)}#concurso-${id}` : "";
 
     if (
       !title ||
@@ -262,7 +263,7 @@ async function AdminConcursosContent({
 
     if (result.error) {
       redirect(
-        `/admin/concursos?resultado=erro&codigo=${encodeURIComponent(result.error.code || "desconhecido")}`,
+        `/admin/concursos?resultado=erro&codigo=${encodeURIComponent(result.error.code || "desconhecido")}${id ? `&concurso=${encodeURIComponent(id)}#concurso-${id}` : ""}`,
       );
     }
 
@@ -274,7 +275,7 @@ async function AdminConcursosContent({
       redirect(`/admin/concursos?resultado=nao-confirmado${feedbackQuery}`);
     }
 
-    redirect(`/admin/concursos?resultado=salvo${feedbackQuery}`);
+    redirect(`/admin/concursos?resultado=salvo&concurso=${encodeURIComponent(result.data.id)}#concurso-${result.data.id}`);
   }
 
   const [
@@ -321,6 +322,25 @@ async function AdminConcursosContent({
     );
   }
 
+  function examFeedback() {
+    if (result === "salvo") {
+      return <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">Concurso salvo com sucesso.</p>;
+    }
+    if (result === "erro") {
+      return <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Não foi possível salvar no banco de dados.{errorCode ? ` Código: ${errorCode}.` : ""}</p>;
+    }
+    if (result === "nao-encontrado") {
+      return <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">O concurso não foi encontrado para atualização. Nenhuma alteração foi confirmada.</p>;
+    }
+    if (result === "nao-confirmado") {
+      return <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">O banco recebeu a solicitação, mas não confirmou a banca selecionada. O concurso não será marcado como salvo.</p>;
+    }
+    if (result === "dados-invalidos") {
+      return <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Revise os campos, URLs HTTPS e datas informadas.</p>;
+    }
+    return null;
+  }
+
   function examForm(exam?: Row, index = 0) {
     const id = exam ? field(exam, "id") : "";
 
@@ -330,21 +350,6 @@ async function AdminConcursosContent({
         key={id || `new-${index}`}
         className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:grid-cols-2"
       >
-        {feedbackFor(id) && (
-          <div className="md:col-span-2">
-            {result === "salvo" ? (
-              <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">Concurso salvo.</p>
-            ) : result === "erro" ? (
-              <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Não foi possível salvar no banco de dados.{errorCode ? ` Código: ${errorCode}.` : ""}</p>
-            ) : result === "nao-encontrado" ? (
-              <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">O concurso não foi encontrado para atualização. Nenhuma alteração foi confirmada.</p>
-            ) : result === "nao-confirmado" ? (
-              <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">O banco recebeu a solicitação, mas não confirmou a banca selecionada. O concurso não será marcado como salvo.</p>
-            ) : result === "dados-invalidos" ? (
-              <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Revise os campos, URLs HTTPS e datas informadas.</p>
-            ) : null}
-          </div>
-        )}
         {id && <input type="hidden" name="id" value={id} />}
         <label className="block text-sm font-semibold text-slate-700 md:col-span-2">
           Título
@@ -494,6 +499,7 @@ async function AdminConcursosContent({
             Cadastrar concurso
           </h2>
           {examForm()}
+          {feedbackFor("") && examFeedback()}
         </section>
         <section className="space-y-4">
           <h2 className="text-xl font-bold text-blue-950">
@@ -504,7 +510,31 @@ async function AdminConcursosContent({
               Não foi possível carregar concursos.
             </p>
           ) : exams?.length ? (
-            exams.map((exam, index) => examForm(exam as Row, index))
+            exams.map((exam, index) => {
+              const row = exam as Row;
+              const id = field(row, "id");
+              const status = statuses.find(([value]) => value === field(row, "status"))?.[1] ?? "Status não informado";
+              return (
+                <div id={`concurso-${id}`} key={id} className="space-y-3 scroll-mt-6">
+                  <details
+                    open={params.concurso === id && result !== "salvo"}
+                    className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                  >
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 hover:bg-slate-50">
+                      <span className="min-w-0">
+                        <span className="block font-bold text-blue-950">{field(row, "title")}</span>
+                        <span className="mt-1 block text-sm text-slate-500">{status}</span>
+                      </span>
+                      <span className="shrink-0 text-sm font-semibold text-blue-700">Editar <span aria-hidden="true">⌄</span></span>
+                    </summary>
+                    <div className="border-t border-slate-100 p-4">
+                      {examForm(row, index)}
+                    </div>
+                  </details>
+                  {feedbackFor(id) && examFeedback()}
+                </div>
+              );
+            })
           ) : (
             <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-600">
               Nenhum concurso cadastrado.
