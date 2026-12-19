@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { submitQuestionAttempt } from "./actions";
 
 type PracticeAlternative = { id: string; label: string; content: string };
@@ -28,6 +29,7 @@ function QuestionCard({ question, studySessionId }: { question: PracticeQuestion
   const [error, setError] = useState("");
   const [startedAt] = useState(() => Date.now());
   const [pending, startTransition] = useTransition();
+  const router = useRouter();
 
   function handleSubmit() {
     if (!selectedId || result || pending) return;
@@ -45,6 +47,7 @@ function QuestionCard({ question, studySessionId }: { question: PracticeQuestion
         correctAlternativeId: response.correctAlternativeId,
         explanation: response.explanation,
       });
+      if (studySessionId) router.refresh();
     });
   }
 
