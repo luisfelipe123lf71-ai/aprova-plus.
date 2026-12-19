@@ -134,7 +134,7 @@ function isValidHttpsUrl(value: string): boolean {
 export default function AdminConcursosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ resultado?: string }>;
+  searchParams: Promise<{ resultado?: string; codigo?: string }>;
 }) {
   return (
     <Suspense
@@ -154,7 +154,7 @@ export default function AdminConcursosPage({
 async function AdminConcursosContent({
   searchParams,
 }: {
-  searchParams: Promise<{ resultado?: string }>;
+  searchParams: Promise<{ resultado?: string; codigo?: string }>;
 }) {
   await connection();
   const supabase = await createClient();
