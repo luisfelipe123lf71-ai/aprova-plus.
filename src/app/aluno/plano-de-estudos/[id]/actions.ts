@@ -144,3 +144,134 @@ export async function deleteStudySession(formData: FormData) {
   if (error || !deleted) redirect(`/aluno/plano-de-estudos/${planId}?resultado=erro`);
   redirect(`/aluno/plano-de-estudos/${planId}?resultado=sessao-excluida`);
 }
+
+
+async function ownedSessionForContent(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  sessionId: string,
+  userId: string,
+) {
+  return supabase.from("study_sessions")
+    .select("id, study_plan_id, subject_id, topic_id, activity_type")
+    .eq("id", sessionId).eq("user_id", userId).maybeSingle();
+}
+
+function contentRedirect(planId: string, result: "conteudo-salvo" | "conteudo-removido" | "erro") {
+  redirect(`/aluno/plano-de-estudos/${planId}?resultado=${result}`);
+}
+
+export async function attachStudyMaterial(formData: FormData) {
+  const { supabase, userId } = await getStudent();
+  const planId = String(formData.get("plan_id") ?? "").trim();
+  const sessionId = String(formData.get("session_id") ?? "").trim();
+  const materialId = String(formData.get("material_id") ?? "").trim();
+  if (!uuidPattern.test(planId) || !uuidPattern.test(sessionId) || !uuidPattern.test(materialId)) {
+    contentRedirect(planId, "erro");
+  }
+
+  const [{ data: plan, error: planError }, { data: session, error: sessionError }] = await Promise.all([
+    ownedPlan(supabase, planId, userId),
+    ownedSessionForContent(supabase, sessionId, userId),
+  ]);
+  if (planError || !plan || sessionError || !session || session.study_plan_id !== planId) {
+    contentRedirect(planId, "erro");
+  }
+  if (!["general", "reading", "mixed"].includes(session.activity_type ?? "general")) {
+    contentRedirect(planId, "erro");
+  }
+
+  const { data: material, error: materialError } = await supabase.from("materials")
+    .select("id, subject_id, topic_id").eq("id", materialId).eq("is_published", true).maybeSingle();
+  if (materialError || !material ||
+      (session.subject_id && material.subject_id && material.subject_id !== session.subject_id) ||
+      (session.topic_id && material.topic_id && material.topic_id !== session.topic_id)) {
+    contentRedirect(planId, "erro");
+  }
+
+  const { error } = await supabase.from("study_session_materials")
+    .insert({ study_session_id: sessionId, material_id: materialId });
+  if (error && error.code !== "23505") contentRedirect(planId, "erro");
+  contentRedirect(planId, "conteudo-salvo");
+}
+
+export async function detachStudyMaterial(formData: FormData) {
+  const { supabase, userId } = await getStudent();
+  const planId = String(formData.get("plan_id") ?? "").trim();
+  const sessionId = String(formData.get("session_id") ?? "").trim();
+  const materialId = String(formData.get("material_id") ?? "").trim();
+  if (!uuidPattern.test(planId) || !uuidPattern.test(sessionId) || !uuidPattern.test(materialId)) {
+    contentRedirect(planId, "erro");
+  }
+  const { data: session, error: sessionError } = await ownedSessionForContent(supabase, sessionId, userId);
+  if (sessionError || !session || session.study_plan_id !== planId) contentRedirect(planId, "erro");
+
+  const { error } = await supabase.from("study_session_materials").delete()
+    .eq("study_session_id", sessionId).eq("material_id", materialId);
+  if (error) contentRedirect(planId, "erro");
+  contentRedirect(planId, "conteudo-removido");
+}
+
+export async function attachStudyQuestion(formData: FormData) {
+  const { supabase, userId } = await getStudent();
+  const planId = String(formData.get("plan_id") ?? "").trim();
+  const sessionId = String(formData.get("session_id") ?? "").trim();
+  const questionId = String(formData.get("question_id") ?? "").trim();
+  if (!uuidPattern.test(planId) || !uuidPattern.test(sessionId) || !uuidPattern.test(questionId)) {
+    contentRedirect(planId, "erro");
+  }
+
+  const [{ data: plan, error: planError }, { data: session, error: sessionError }] = await Promise.all([
+    ownedPlan(supabase, planId, userId),
+    ownedSessionForContent(supabase, sessionId, userId),
+  ]);
+  if (planError || !plan || sessionError || !session || session.study_plan_id !== planId) {
+    contentRedirect(planId, "erro");
+  }
+  if (!["general", "questions", "past_exam", "mixed"].includes(session.activity_type ?? "general")) {
+    contentRedirect(planId, "erro");
+  }
+
+  const { data: question, error: questionError } = await supabase.from("questions")
+    .select("id, subject_id, topic_id, exam_id")
+    .eq("id", questionId).eq("is_published", true).maybeSingle();
+  if (questionError || !question ||
+      (session.subject_id && question.subject_id && question.subject_id !== session.subject_id) ||
+      (session.topic_id && question.topic_id && question.topic_id !== session.topic_id) ||
+      (plan.exam_id && question.exam_id && question.exam_id !== plan.exam_id)) {
+    contentRedirect(planId, "erro");
+  }
+
+  if (session.activity_type === "past_exam") {
+    if (!plan.exam_id) contentRedirect(planId, "erro");
+    const { data: pastExamQuestion, error: pastExamError } = await supabase.from("past_exam_questions")
+      .select("question_id, past_exam:past_exams!inner(exam_id, is_published)")
+      .eq("question_id", questionId)
+      .eq("past_exam.exam_id", plan.exam_id)
+      .eq("past_exam.is_published", true)
+      .limit(1)
+      .maybeSingle();
+    if (pastExamError || !pastExamQuestion) contentRedirect(planId, "erro");
+  }
+
+  const { error } = await supabase.from("study_session_questions")
+    .insert({ study_session_id: sessionId, question_id: questionId });
+  if (error && error.code !== "23505") contentRedirect(planId, "erro");
+  contentRedirect(planId, "conteudo-salvo");
+}
+
+export async function detachStudyQuestion(formData: FormData) {
+  const { supabase, userId } = await getStudent();
+  const planId = String(formData.get("plan_id") ?? "").trim();
+  const sessionId = String(formData.get("session_id") ?? "").trim();
+  const questionId = String(formData.get("question_id") ?? "").trim();
+  if (!uuidPattern.test(planId) || !uuidPattern.test(sessionId) || !uuidPattern.test(questionId)) {
+    contentRedirect(planId, "erro");
+  }
+  const { data: session, error: sessionError } = await ownedSessionForContent(supabase, sessionId, userId);
+  if (sessionError || !session || session.study_plan_id !== planId) contentRedirect(planId, "erro");
+
+  const { error } = await supabase.from("study_session_questions").delete()
+    .eq("study_session_id", sessionId).eq("question_id", questionId);
+  if (error) contentRedirect(planId, "erro");
+  contentRedirect(planId, "conteudo-removido");
+}
