@@ -73,7 +73,7 @@ async function PlanoEstudosContent({
     supabase.from("subjects").select("id, name").order("name"),
     supabase.from("topics").select("id, subject_id, name").order("name"),
     supabase.from("study_sessions")
-      .select("id, subject_id, topic_id, planned_for, started_at, completed_at, duration_minutes, notes, subject:subjects(name), topic:topics(name)")
+      .select("id, subject_id, topic_id, planned_for, started_at, completed_at, duration_minutes, notes, activity_type, status, question_count, subject:subjects(name), topic:topics(name)")
       .eq("study_plan_id", id).eq("user_id", userId)
       .order("planned_for", { ascending: true, nullsFirst: false }),
   ]);
@@ -143,6 +143,14 @@ async function PlanoEstudosContent({
           <h2 className="text-xl font-bold text-blue-950">Adicionar sessão de estudo</h2>
           <form action={saveStudySession} className="mt-5 grid gap-4 sm:grid-cols-2">
             <input type="hidden" name="plan_id" value={plan.id} />
+            <label className="text-sm font-semibold text-slate-700">Tipo de atividade
+              <select name="activity_type" defaultValue="general" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 font-normal">
+                <option value="general">Estudo geral</option><option value="reading">Leitura de material</option><option value="questions">Resolver questões</option><option value="mock_exam">Simulado</option><option value="past_exam">Prova anterior</option><option value="mixed">Atividade mista</option>
+              </select>
+            </label>
+            <label className="text-sm font-semibold text-slate-700">Quantidade de questões
+              <input type="number" name="question_count" min="1" max="500" placeholder="Opcional" className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
+            </label>
             <label className="text-sm font-semibold text-slate-700">Disciplina
               <select name="subject_id" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 font-normal">
                 <option value="">Sem disciplina definida</option>
@@ -184,13 +192,27 @@ async function PlanoEstudosContent({
                       <span>
                         <span className="block font-bold text-blue-950">{subject?.name ?? "Estudo livre"}{topic?.name ? ` · ${topic.name}` : ""}</span>
                         <span className="mt-1 block text-sm text-slate-600">{session.planned_for ? new Date(session.planned_for).toLocaleString("pt-BR", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Manaus" }) : "Sem data definida"}</span>
-                        {completed && <span className="mt-1 inline-block rounded-full bg-green-100 px-2 py-1 text-xs font-semibold text-green-800">Concluída</span>}
+                        <span className="mt-1 inline-block rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">{({ pending: "Pendente", in_progress: "Em andamento", completed: "Concluída", cancelled: "Cancelada" } as Record<string, string>)[session.status ?? (completed ? "completed" : session.started_at ? "in_progress" : "pending")]}</span>
+                        {session.activity_type && <span className="ml-2 mt-1 inline-block rounded-full bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-800">{({ general: "Estudo geral", reading: "Leitura", questions: "Questões", mock_exam: "Simulado", past_exam: "Prova anterior", mixed: "Mista" } as Record<string, string>)[session.activity_type] ?? "Estudo geral"}</span>}
                       </span>
                       <span className="rounded-lg border border-blue-900 px-4 py-2 text-sm font-semibold text-blue-950">Editar sessão</span>
                     </summary>
                     <form action={saveStudySession} className="mt-4 grid gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-2">
                       <input type="hidden" name="plan_id" value={plan.id} />
                       <input type="hidden" name="session_id" value={session.id} />
+                      <label className="text-sm font-semibold text-slate-700">Tipo de atividade
+                        <select name="activity_type" defaultValue={session.activity_type ?? "general"} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 font-normal">
+                          <option value="general">Estudo geral</option><option value="reading">Leitura de material</option><option value="questions">Resolver questões</option><option value="mock_exam">Simulado</option><option value="past_exam">Prova anterior</option><option value="mixed">Atividade mista</option>
+                        </select>
+                      </label>
+                      <label className="text-sm font-semibold text-slate-700">Quantidade de questões
+                        <input type="number" name="question_count" min="1" max="500" defaultValue={session.question_count ?? ""} placeholder="Opcional" className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
+                      </label>
+                      <label className="text-sm font-semibold text-slate-700">Situação
+                        <select name="status" defaultValue={session.status ?? (session.completed_at ? "completed" : session.started_at ? "in_progress" : "pending")} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 font-normal">
+                          <option value="pending">Pendente</option><option value="in_progress">Em andamento</option><option value="completed">Concluída</option><option value="cancelled">Cancelada</option>
+                        </select>
+                      </label>
                       <label className="text-sm font-semibold text-slate-700">Disciplina
                         <select name="subject_id" defaultValue={session.subject_id ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 font-normal">
                           <option value="">Sem disciplina definida</option>
