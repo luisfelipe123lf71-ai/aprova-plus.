@@ -22,6 +22,10 @@ function field(row: Row | null | undefined, name: string): string {
   return typeof value === "string" ? value : "";
 }
 
+function booleanField(row: Row | null | undefined, name: string): boolean {
+  return row?.[name] === true;
+}
+
 function validHttpsUrl(value: string): boolean {
   if (!value) return true;
   try {
@@ -365,7 +369,7 @@ async function AdminQuestoesContent({
               </select>
             </label>
             <label className="block text-sm font-semibold text-slate-700">Disponibilidade
-              <select name="is_published" defaultValue={selectedQuestion && field(selectedQuestion, "is_published") === "true" ? "true" : "false"} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
+              <select name="is_published" defaultValue={booleanField(selectedQuestion, "is_published") ? "true" : "false"} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
                 <option value="false">Salvar como rascunho</option>
                 <option value="true">Publicar para os alunos</option>
               </select>
@@ -389,7 +393,7 @@ async function AdminQuestoesContent({
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-blue-950">{field(question, "statement").slice(0, 220)}{field(question, "statement").length > 220 ? "…" : ""}</p>
                       <p className="mt-2 text-xs text-slate-500">
-                        {field(question, "is_published") === "true" ? "Publicada" : "Rascunho"}
+                        {booleanField(question, "is_published") ? "Publicada" : "Rascunho"}
                         {" · "}
                         {field(question, "difficulty") || "Dificuldade não informada"}
                       </p>
