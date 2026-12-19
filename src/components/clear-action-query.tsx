@@ -8,6 +8,8 @@ export function ClearActionQuery() {
     if (!url.searchParams.has("resultado")) return;
 
     url.searchParams.delete("resultado");
+    url.searchParams.delete("codigo");
+    url.searchParams.delete("concurso");
     url.searchParams.delete("cargo");
 
     window.history.replaceState(
