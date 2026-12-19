@@ -190,6 +190,9 @@ async function AlunoDesempenhoContent() {
     return aRate - bRate || b.attempts - a.attempts || a.name.localeCompare(b.name, "pt-BR");
   });
 
+  const { data: activePlans, error: plansError } = await supabase.from("study_plans")
+    .select("id, title").eq("user_id", userId).eq("is_active", true).order("created_at", { ascending: false });
+
   let studyMinutes = 0;
   let completedSessions = 0;
   let sessionsError: string | null = null;
@@ -305,6 +308,54 @@ async function AlunoDesempenhoContent() {
               })}
             </div>
           ) : <p className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-600">Ainda não há questões respondidas vinculadas a disciplinas para montar este resumo.</p>}
+        </section>
+
+        <section aria-label="Recomendações para o plano de estudos" className="mt-10">
+          <h2 className="text-xl font-bold text-blue-950">Recomendações para seu plano de estudos</h2>
+          <p className="mt-2 text-sm text-slate-600">Sugestões baseadas no seu aproveitamento por disciplina. Elas não alteram sua agenda: você decide se deseja incluir cada atividade.</p>
+          {plansError ? (
+            <p role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Não foi possível carregar seus planos ativos para vincular as recomendações.</p>
+          ) : subjectPerformance.length ? (
+            <div className="mt-4 space-y-3">
+              {subjectPerformance.map((subject) => {
+                const rate = subject.evaluated ? Math.round((subject.correct / subject.evaluated) * 100) : null;
+                const priority = subject.evaluated >= 5 && rate !== null && rate < 60;
+                const title = priority ? "Prioridade de revisão" : subject.evaluated < 5 ? "Continue praticando" : rate !== null && rate < 80 ? "Reforce o conteúdo" : "Mantenha o ritmo";
+                const suggestion = priority
+                  ? "Reserve uma sessão para revisar a teoria e resolver 10 a 15 questões desta disciplina. Depois, confira os erros."
+                  : subject.evaluated < 5
+                    ? "Resolva pelo menos mais 5 questões para formar uma amostra melhor antes de avaliar seu aproveitamento."
+                    : rate !== null && rate < 80
+                      ? "Inclua uma revisão dos assuntos com mais erros e pratique de 10 a 15 questões."
+                      : "Continue praticando e faça uma revisão periódica para consolidar o conteúdo.";
+                return (
+                  <article key={subject.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-bold text-blue-950">{subject.name}</h3>
+                        <p className="mt-1 text-sm font-semibold text-blue-800">{title}</p>
+                      </div>
+                      <span className="text-sm font-bold text-slate-600">{rate === null ? "Sem avaliação" : rate + "% de aproveitamento"}</span>
+                    </div>
+                    <p className="mt-3 text-sm leading-6 text-slate-600">{suggestion}</p>
+                    {activePlans?.length ? (
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {activePlans.map((plan) => (
+                          <Link key={plan.id} href={"/aluno/plano-de-estudos/" + plan.id} className="inline-flex rounded-lg border border-blue-950 px-4 py-2 text-sm font-semibold text-blue-950 hover:bg-blue-50">
+                            Adicionar ao plano: {plan.title}
+                          </Link>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="mt-3 text-sm text-slate-500">Você não tem planos ativos. <Link href="/aluno#planos" className="font-semibold text-blue-800 underline">Acesse seus planos</Link> para criar ou ativar um.</p>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-600">Assim que houver respostas vinculadas a disciplinas, mostraremos sugestões de estudo aqui.</p>
+          )}
         </section>
 
         <section aria-label="Tempo de estudo" className="mt-10">
