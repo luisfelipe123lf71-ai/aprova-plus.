@@ -67,7 +67,15 @@ async function DisciplinasContent({
     .from("subjects").select("id, name, description").order("name");
   const rows = (subjects ?? []) as Subject[];
   const selectedId = params.editar && uuidPattern.test(params.editar) ? params.editar : "";
-  const selected = rows.find((subject) => subject.id === selectedId);
+  let selected: Subject | undefined;
+  if (selectedId) {
+    const { data: selectedSubject, error: selectedError } = await supabase
+      .from("subjects")
+      .select("id, name, description")
+      .eq("id", selectedId)
+      .maybeSingle();
+    if (!selectedError && selectedSubject) selected = selectedSubject as Subject;
+  }
   const messages: Record<string, string> = {
     salvo: "Disciplina salva com sucesso.",
     "dados-invalidos": "Informe um nome válido. A descrição pode ter até 2.000 caracteres.",
