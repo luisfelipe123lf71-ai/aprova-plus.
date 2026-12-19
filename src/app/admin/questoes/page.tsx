@@ -3,6 +3,11 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { ClearActionQuery } from "@/components/clear-action-query";
+
+function adminRedirect(path: string): never {
+  redirect(path, "replace");
+}
 
 type Row = { id: string; [key: string]: unknown };
 type Alternative = {
@@ -61,16 +66,16 @@ async function AdminQuestoesContent({
   const supabase = await createClient();
   const { data: authData, error: authError } = await supabase.auth.getClaims();
 
-  if (authError || !authData?.claims) redirect("/login");
-  if (authData.claims.app_metadata?.role !== "admin") redirect("/");
+  if (authError || !authData?.claims) adminRedirect("/login");
+  if (authData.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
   async function saveQuestion(formData: FormData) {
     "use server";
 
     const client = await createClient();
     const { data: claimsData, error: claimsError } = await client.auth.getClaims();
-    if (claimsError || !claimsData?.claims) redirect("/login");
-    if (claimsData.claims.app_metadata?.role !== "admin") redirect("/");
+    if (claimsError || !claimsData?.claims) adminRedirect("/login");
+    if (claimsData.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
     const id = String(formData.get("id") ?? "").trim();
     const statement = String(formData.get("statement") ?? "").trim();
@@ -108,7 +113,7 @@ async function AdminQuestoesContent({
       (topicId && !uuidPattern.test(topicId)) ||
       (topicId && !subjectId)
     ) {
-      redirect("/admin/questoes?resultado=dados-invalidos");
+      adminRedirect("/admin/questoes?resultado=dados-invalidos");
     }
 
     if (topicId) {
@@ -118,7 +123,7 @@ async function AdminQuestoesContent({
         .eq("id", topicId)
         .eq("subject_id", subjectId)
         .maybeSingle();
-      if (topicError || !topic) redirect("/admin/questoes?resultado=topico-invalido");
+      if (topicError || !topic) adminRedirect("/admin/questoes?resultado=topico-invalido");
     }
 
     const values = {
@@ -142,15 +147,15 @@ async function AdminQuestoesContent({
         .eq("id", id)
         .select("id")
         .maybeSingle();
-      if (updateError) redirect("/admin/questoes?resultado=erro");
-      if (!updated) redirect("/admin/questoes?resultado=nao-encontrada");
+      if (updateError) adminRedirect("/admin/questoes?resultado=erro");
+      if (!updated) adminRedirect("/admin/questoes?resultado=nao-encontrada");
     } else {
       const { data: created, error: insertError } = await client
         .from("questions")
         .insert(values)
         .select("id")
         .single();
-      if (insertError || !created) redirect("/admin/questoes?resultado=erro");
+      if (insertError || !created) adminRedirect("/admin/questoes?resultado=erro");
       questionId = created.id;
     }
 
@@ -158,7 +163,7 @@ async function AdminQuestoesContent({
       .from("alternatives")
       .select("id, label, content, sort_order")
       .eq("question_id", questionId);
-    if (alternativesReadError) redirect("/admin/questoes?resultado=alternativas-erro");
+    if (alternativesReadError) adminRedirect("/admin/questoes?resultado=alternativas-erro");
 
     const existing = (oldAlternatives ?? []) as Alternative[];
     const savedIds: Record<string, string> = {};
@@ -173,7 +178,7 @@ async function AdminQuestoesContent({
           .eq("question_id", questionId)
           .select("id")
           .maybeSingle();
-        if (updateError || !updated) redirect("/admin/questoes?resultado=alternativas-erro");
+        if (updateError || !updated) adminRedirect("/admin/questoes?resultado=alternativas-erro");
         savedIds[answer.label] = updated.id;
       } else {
         const { data: inserted, error: insertError } = await client
@@ -186,7 +191,7 @@ async function AdminQuestoesContent({
           })
           .select("id")
           .single();
-        if (insertError || !inserted) redirect("/admin/questoes?resultado=alternativas-erro");
+        if (insertError || !inserted) adminRedirect("/admin/questoes?resultado=alternativas-erro");
         savedIds[answer.label] = inserted.id;
       }
     }
@@ -196,7 +201,7 @@ async function AdminQuestoesContent({
       p_question_id: questionId,
       p_correct_alternative_id: correctAlternativeId,
     });
-    if (answerKeyError) redirect("/admin/questoes?resultado=gabarito-erro");
+    if (answerKeyError) adminRedirect("/admin/questoes?resultado=gabarito-erro");
 
     const obsoleteIds = existing
       .filter((item) => !answers.some((answer) => answer.label === item.label))
@@ -207,10 +212,10 @@ async function AdminQuestoesContent({
         .delete()
         .in("id", obsoleteIds)
         .eq("question_id", questionId);
-      if (deleteError) redirect("/admin/questoes?resultado=alternativas-erro");
+      if (deleteError) adminRedirect("/admin/questoes?resultado=alternativas-erro");
     }
 
-    redirect("/admin/questoes?resultado=salvo");
+    adminRedirect("/admin/questoes?resultado=salvo");
   }
 
   const params = await searchParams;
@@ -279,6 +284,7 @@ async function AdminQuestoesContent({
 
   return (
     <main className="min-h-screen bg-slate-100">
+      <ClearActionQuery />
       <header className="bg-blue-950 px-6 py-5 text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <div>
