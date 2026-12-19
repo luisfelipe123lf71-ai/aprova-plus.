@@ -154,7 +154,7 @@ export default function AdminConcursosPage({
 async function AdminConcursosContent({
   searchParams,
 }: {
-  searchParams: Promise<{ resultado?: string; codigo?: string }>;
+  searchParams: Promise<{ resultado?: string; codigo?: string; concurso?: string }>;
 }) {
   await connection();
   const supabase = await createClient();
