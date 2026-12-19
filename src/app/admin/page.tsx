@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import LogoutButton from "@/components/logout-button";
 import { createClient } from "@/lib/supabase/server";
 
 export default function AdminPage() {
@@ -51,11 +52,14 @@ async function AdminContent() {
   return (
     <main className="min-h-screen bg-slate-100">
       <header className="bg-blue-950 px-6 py-5 text-white">
-        <div className="mx-auto max-w-6xl">
-          <p className="text-2xl font-extrabold">
-            Aprova<span className="text-amber-400">+</span>
-          </p>
-          <p className="mt-1 text-sm text-blue-200">Painel administrativo</p>
+        <div className="mx-auto flex max-w-6xl items-center justify-between">
+          <div>
+            <p className="text-2xl font-extrabold">
+              Aprova<span className="text-amber-400">+</span>
+            </p>
+            <p className="mt-1 text-sm text-blue-200">Painel administrativo</p>
+          </div>
+          <LogoutButton variant="dark" />
         </div>
       </header>
 
