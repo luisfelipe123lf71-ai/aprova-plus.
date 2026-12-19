@@ -82,12 +82,15 @@ async function AdminContent() {
             </p>
           </Link>
 
-          <div className="rounded-2xl bg-white p-6 shadow-sm">
+          <Link
+            href="/admin/materiais"
+            className="block rounded-2xl bg-white p-6 shadow-sm transition hover:shadow-md"
+          >
             <h2 className="text-lg font-bold text-blue-950">Materiais</h2>
             <p className="mt-2 text-sm text-slate-600">
               Organizar materiais de estudo.
             </p>
-          </div>
+          </Link>
         </div>
       </section>
     </main>
