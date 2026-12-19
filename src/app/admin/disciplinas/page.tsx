@@ -3,6 +3,11 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { ClearActionQuery } from "@/components/clear-action-query";
+
+function adminRedirect(path: string): never {
+  redirect(path, "replace");
+}
 
 type Subject = { id: string; name: string; description: string | null };
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -27,34 +32,34 @@ async function DisciplinasContent({
   await connection();
   const supabase = await createClient();
   const { data: authData, error: authError } = await supabase.auth.getClaims();
-  if (authError || !authData?.claims) redirect("/login");
-  if (authData.claims.app_metadata?.role !== "admin") redirect("/");
+  if (authError || !authData?.claims) adminRedirect("/login");
+  if (authData.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
   async function saveSubject(formData: FormData) {
     "use server";
     const client = await createClient();
     const { data, error } = await client.auth.getClaims();
-    if (error || !data?.claims) redirect("/login");
-    if (data.claims.app_metadata?.role !== "admin") redirect("/");
+    if (error || !data?.claims) adminRedirect("/login");
+    if (data.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
     const id = String(formData.get("id") ?? "").trim();
     const name = String(formData.get("name") ?? "").trim();
     const description = String(formData.get("description") ?? "").trim();
     if ((id && !uuidPattern.test(id)) || !name || name.length > 150 || description.length > 2000) {
-      redirect("/admin/disciplinas?resultado=dados-invalidos");
+      adminRedirect("/admin/disciplinas?resultado=dados-invalidos");
     }
 
     const values = { name, description: description || null };
     if (id) {
       const { data: updated, error: updateError } = await client
         .from("subjects").update(values).eq("id", id).select("id").maybeSingle();
-      if (updateError) redirect("/admin/disciplinas?resultado=erro");
-      if (!updated) redirect("/admin/disciplinas?resultado=nao-encontrada");
+      if (updateError) adminRedirect("/admin/disciplinas?resultado=erro");
+      if (!updated) adminRedirect("/admin/disciplinas?resultado=nao-encontrada");
     } else {
       const { error: insertError } = await client.from("subjects").insert(values);
-      if (insertError) redirect("/admin/disciplinas?resultado=erro");
+      if (insertError) adminRedirect("/admin/disciplinas?resultado=erro");
     }
-    redirect("/admin/disciplinas?resultado=salvo");
+    adminRedirect("/admin/disciplinas?resultado=salvo");
   }
 
   const params = await searchParams;
@@ -72,6 +77,7 @@ async function DisciplinasContent({
 
   return (
     <main className="min-h-screen bg-slate-100">
+      <ClearActionQuery />
       <header className="bg-blue-950 px-6 py-5 text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <div><p className="text-2xl font-extrabold">Aprova<span className="text-amber-400">+</span></p><p className="mt-1 text-sm text-blue-200">Gerenciamento de disciplinas</p></div>
