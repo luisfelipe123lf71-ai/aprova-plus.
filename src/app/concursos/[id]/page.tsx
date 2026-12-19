@@ -117,10 +117,6 @@ export default async function ConcursoDetalhesPage({
                   value={institution ? [institution.name, institution.acronym].filter(Boolean).join(" (") + (institution.acronym ? ")" : "") : null}
                 />
                 <DetailRow label="Banca organizadora" value={board?.name ?? null} />
-                <DetailRow label="Edital publicado em" value={formatDate(exam.published_at)} />
-                <DetailRow label="Início das inscrições" value={formatDate(exam.registration_starts_at)} />
-                <DetailRow label="Fim das inscrições" value={formatDate(exam.registration_ends_at)} />
-                <DetailRow label="Data da prova" value={formatDate(exam.exam_date)} />
               </dl>
               {(institutionUrl || boardUrl) && (
                 <div className="mt-5 flex flex-wrap gap-4 text-sm font-semibold text-blue-800">
@@ -156,6 +152,26 @@ export default async function ConcursoDetalhesPage({
         </div>
 
         <section className="mt-8">
+          <h2 className="text-2xl font-extrabold text-blue-950">Datas importantes</h2>
+          <p className="mt-2 text-slate-600">Acompanhe os principais prazos deste concurso.</p>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ["Edital publicado", exam.published_at],
+              ["Início das inscrições", exam.registration_starts_at],
+              ["Fim das inscrições", exam.registration_ends_at],
+              ["Data da prova", exam.exam_date],
+            ].map(([label, value]) => (
+              <article key={label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <p className="text-sm font-semibold text-slate-500">{label}</p>
+                <p className="mt-2 text-lg font-extrabold text-blue-950">
+                  {formatDate(value) ?? "Ainda não informada"}
+                </p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="mt-8">
           <h2 className="text-2xl font-extrabold text-blue-950">Cargos disponíveis</h2>
           <p className="mt-2 text-slate-600">Confira vagas, remuneração e escolaridade informadas para este concurso.</p>
           {positions.length > 0 ? (
@@ -163,11 +179,24 @@ export default async function ConcursoDetalhesPage({
               {positions.map((position) => (
                 <article key={position.id} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                   <h3 className="text-lg font-bold text-blue-950">{position.title}</h3>
-                  <dl className="mt-3">
-                    <DetailRow label="Vagas" value={position.vacancies === null ? null : String(position.vacancies)} />
-                    <DetailRow label="Salário" value={position.salary === null ? null : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(position.salary))} />
-                    <DetailRow label="Escolaridade" value={position.education_level} />
-                  </dl>
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-xl bg-blue-50 p-4">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Vagas</p>
+                      <p className="mt-1 text-xl font-extrabold text-blue-950">
+                        {position.vacancies === null ? "A definir" : position.vacancies}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-amber-50 p-4">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">Remuneração</p>
+                      <p className="mt-1 text-xl font-extrabold text-blue-950">
+                        {position.salary === null ? "A definir" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(position.salary))}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-3 rounded-xl bg-slate-50 p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Escolaridade</p>
+                    <p className="mt-1 font-semibold text-slate-800">{position.education_level || "Não informada"}</p>
+                  </div>
                   {position.description && <p className="mt-3 whitespace-pre-line text-sm leading-6 text-slate-600">{position.description}</p>}
                 </article>
               ))}
