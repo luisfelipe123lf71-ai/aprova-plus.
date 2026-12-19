@@ -2,6 +2,7 @@ export const instant = false;
 
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import SelectExamButton from "./select-exam-button";
 
 const statusLabels: Record<string, string> = {
   planned: "Previsto",
@@ -75,12 +76,15 @@ export default async function ConcursosPage() {
                     Prova: {formatDate(exam.exam_date)}
                   </p>
                 )}
-                <Link
-                  href={`/concursos/${exam.id}`}
-                  className="mt-5 inline-flex rounded-lg bg-blue-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800"
-                >
-                  Ver detalhes
-                </Link>
+                <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                  <Link
+                    href={`/concursos/${exam.id}`}
+                    className="inline-flex min-h-11 items-center justify-center rounded-lg border border-blue-200 px-4 py-3 text-sm font-bold text-blue-900 transition hover:bg-blue-50"
+                  >
+                    Ver detalhes
+                  </Link>
+                  <SelectExamButton examId={exam.id} />
+                </div>
               </article>
             ))}
           </div>
