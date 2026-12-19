@@ -6,6 +6,10 @@ import { createClient } from "@/lib/supabase/server";
 import { ClearActionQuery } from "@/components/clear-action-query";
 import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
 
+function adminRedirect(path: string): never {
+  redirect(path, "replace");
+}
+
 type Exam = { id: string; title: string };
 type Position = {
   id: string;
@@ -46,8 +50,8 @@ async function CargosContent({
   await connection();
   const supabase = await createClient();
   const { data: authData, error: authError } = await supabase.auth.getClaims();
-  if (authError || !authData?.claims) redirect("/login");
-  if (authData.claims.app_metadata?.role !== "admin") redirect("/");
+  if (authError || !authData?.claims) adminRedirect("/login");
+  if (authData.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
   const params = await searchParams;
   const [{ data: exams, error: examsError }, { data: positions, error: positionsError }] =
@@ -63,8 +67,8 @@ async function CargosContent({
     "use server";
     const client = await createClient();
     const { data, error } = await client.auth.getClaims();
-    if (error || !data?.claims) redirect("/login");
-    if (data.claims.app_metadata?.role !== "admin") redirect("/");
+    if (error || !data?.claims) adminRedirect("/login");
+    if (data.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
     const id = String(formData.get("id") ?? "").trim();
     const examId = String(formData.get("exam_id") ?? "").trim();
@@ -83,7 +87,7 @@ async function CargosContent({
       !validOptionalNumber(salary, true) ||
       educationLevel.length > 120 ||
       description.length > 3000
-    ) redirect(`/admin/cargos?resultado=dados-invalidos${cargoQuery}`);
+    ) adminRedirect(`/admin/cargos?resultado=dados-invalidos${cargoQuery}`);
 
     const values = {
       exam_id: examId,
@@ -101,24 +105,24 @@ async function CargosContent({
         .eq("id", id)
         .select("id")
         .maybeSingle();
-      if (updateError) redirect(`/admin/cargos?resultado=erro&cargo=${encodeURIComponent(id)}`);
-      if (!updated) redirect(`/admin/cargos?resultado=nao-encontrado&cargo=${encodeURIComponent(id)}`);
+      if (updateError) adminRedirect(`/admin/cargos?resultado=erro&cargo=${encodeURIComponent(id)}`);
+      if (!updated) adminRedirect(`/admin/cargos?resultado=nao-encontrado&cargo=${encodeURIComponent(id)}`);
     } else {
       const { error: insertError } = await client.from("positions").insert(values);
-      if (insertError) redirect("/admin/cargos?resultado=erro");
+      if (insertError) adminRedirect("/admin/cargos?resultado=erro");
     }
 
-    redirect(id ? `/admin/cargos?resultado=salvo&cargo=${encodeURIComponent(id)}` : "/admin/cargos?resultado=salvo");
+    adminRedirect(id ? `/admin/cargos?resultado=salvo&cargo=${encodeURIComponent(id)}` : "/admin/cargos?resultado=salvo");
   }
 
   async function deletePosition(formData: FormData) {
     "use server";
     const client = await createClient();
     const { data, error } = await client.auth.getClaims();
-    if (error || !data?.claims) redirect("/login");
-    if (data.claims.app_metadata?.role !== "admin") redirect("/");
+    if (error || !data?.claims) adminRedirect("/login");
+    if (data.claims.app_metadata?.role !== "admin") adminRedirect("/");
     const id = String(formData.get("id") ?? "").trim();
-    if (!uuidPattern.test(id)) redirect("/admin/cargos?resultado=dados-invalidos");
+    if (!uuidPattern.test(id)) adminRedirect("/admin/cargos?resultado=dados-invalidos");
 
     const { data: deleted, error: deleteError } = await client
       .from("positions")
@@ -126,9 +130,9 @@ async function CargosContent({
       .eq("id", id)
       .select("id")
       .maybeSingle();
-    if (deleteError) redirect(`/admin/cargos?resultado=em-uso&cargo=${encodeURIComponent(id)}`);
-    if (!deleted) redirect(`/admin/cargos?resultado=nao-encontrado&cargo=${encodeURIComponent(id)}`);
-    redirect(`/admin/cargos?resultado=excluido&cargo=${encodeURIComponent(id)}`);
+    if (deleteError) adminRedirect(`/admin/cargos?resultado=em-uso&cargo=${encodeURIComponent(id)}`);
+    if (!deleted) adminRedirect(`/admin/cargos?resultado=nao-encontrado&cargo=${encodeURIComponent(id)}`);
+    adminRedirect(`/admin/cargos?resultado=excluido&cargo=${encodeURIComponent(id)}`);
   }
 
   const messages: Record<string, string> = {
