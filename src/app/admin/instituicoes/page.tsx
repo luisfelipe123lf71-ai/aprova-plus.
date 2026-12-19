@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { ClearActionQuery } from "@/components/clear-action-query";
+import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
 
 function adminRedirect(path: string): never {
   redirect(path, "replace");
@@ -98,11 +99,30 @@ async function InstituicoesContent({
     adminRedirect("/admin/instituicoes?resultado=salvo");
   }
 
+  async function deleteInstitution(formData: FormData) {
+    "use server";
+    const client = await createClient();
+    const { data, error } = await client.auth.getClaims();
+    if (error || !data?.claims) adminRedirect("/login");
+    if (data.claims.app_metadata?.role !== "admin") adminRedirect("/");
+
+    const id = String(formData.get("id") ?? "").trim();
+    if (!uuidPattern.test(id)) adminRedirect("/admin/instituicoes?resultado=dados-invalidos");
+
+    const { data: deleted, error: deleteError } = await client
+      .from("institutions").delete().eq("id", id).select("id").maybeSingle();
+    if (deleteError) adminRedirect("/admin/instituicoes?resultado=erro-excluir");
+    if (!deleted) adminRedirect("/admin/instituicoes?resultado=nao-encontrada");
+    adminRedirect("/admin/instituicoes?resultado=excluida");
+  }
+
   const messages: Record<string, string> = {
     salvo: "Instituição salva com sucesso.",
     "dados-invalidos": "Confira os campos. Nome é obrigatório e o endereço deve usar HTTPS.",
     "nao-encontrado": "A instituição que você tentou editar não foi encontrada.",
     erro: "Não foi possível salvar. Verifique se já existe uma instituição com esse nome.",
+    excluida: "Instituição excluída com sucesso.",
+    "erro-excluir": "Não foi possível excluir a instituição porque ela pode estar vinculada a concursos.",
   };
   const message = params.resultado ? messages[params.resultado] : undefined;
 
@@ -162,6 +182,10 @@ async function InstituicoesContent({
                   <input name="website_url" type="url" defaultValue={institution.website_url ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 p-2" />
                 </label>
                 <div className="flex items-end"><button className="w-full rounded-lg bg-blue-950 px-4 py-2 font-semibold text-white">Salvar edição</button></div>
+                </form>
+                <form action={deleteInstitution} className="mt-3 flex justify-end">
+                  <input type="hidden" name="id" value={institution.id} />
+                  <ConfirmDeleteButton />
                 </form>
               </details>
             ))}
