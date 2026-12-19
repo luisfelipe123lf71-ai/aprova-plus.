@@ -35,7 +35,7 @@ export default function PlanoEstudosPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ resultado?: string }>;
+  searchParams: Promise<{ resultado?: string; reforco?: string; subject_id?: string; activity_type?: string; question_count?: string; notes?: string }>;
 }) {
   return (
     <Suspense fallback={<main className="p-8">Carregando plano de estudos...</main>}>
@@ -49,12 +49,16 @@ async function PlanoEstudosContent({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ resultado?: string }>;
+  searchParams: Promise<{ resultado?: string; reforco?: string; subject_id?: string; activity_type?: string; question_count?: string; notes?: string }>;
 }) {
   await connection();
   const { id } = await params;
   const query = await searchParams;
   if (!uuidPattern.test(id)) redirect("/aluno#planos");
+  const isReinforcement = query.reforco === "1";
+  const suggestedActivityType = query.activity_type === "reading" ? "reading" : "questions";
+  const suggestedQuestionCount = query.question_count === "15" ? "15" : "10";
+  const suggestedNotes = isReinforcement ? (query.notes ?? "").slice(0, 2000) : "";
 
   const supabase = await createClient();
   const { data: authData, error: authError } = await supabase.auth.getClaims();
@@ -223,23 +227,24 @@ async function PlanoEstudosContent({
         </section>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-          <h2 className="text-xl font-bold text-blue-950">Adicionar sessão de estudo</h2>
+          <h2 id="nova-sessao" className="text-xl font-bold text-blue-950">Adicionar sessão de estudo</h2>
+          {isReinforcement && <p role="status" className="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">Sugestão de reforço carregada. Confira os dados, escolha a data e o horário e adicione ao cronograma.</p>}
           <form action={saveStudySession} className="mt-5 grid gap-4 sm:grid-cols-2">
             <input type="hidden" name="plan_id" value={plan.id} />
             <label className="text-sm font-semibold text-slate-700">Tipo de atividade
-              <select name="activity_type" defaultValue="general" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 font-normal">
+              <select name="activity_type" defaultValue={isReinforcement ? suggestedActivityType : "general"} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 font-normal">
                 <option value="general">Estudo geral</option><option value="reading">Leitura de material</option><option value="questions">Resolver questões</option><option value="mock_exam">Simulado</option><option value="past_exam">Prova anterior</option><option value="mixed">Atividade mista</option>
               </select>
             </label>
             <label className="text-sm font-semibold text-slate-700">Quantidade de questões
-              <input type="number" name="question_count" min="1" max="500" placeholder="Opcional" className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
+              <input type="number" name="question_count" min="1" max="500" defaultValue={isReinforcement ? suggestedQuestionCount : ""} placeholder="Opcional" className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
             </label>
-            <SubjectTopicFields subjects={subjects ?? []} topics={topics ?? []} />
+            <SubjectTopicFields subjects={subjects ?? []} topics={topics ?? []} initialSubjectId={isReinforcement && (subjects ?? []).some((subject) => subject.id === query.subject_id) ? query.subject_id : ""} />
             <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Data e horário
               <input type="datetime-local" name="planned_for" required className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
             </label>
             <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Observações
-              <textarea name="notes" rows={2} maxLength={2000} className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" placeholder="O que pretende estudar nesta sessão?" />
+              <textarea name="notes" rows={2} maxLength={2000} defaultValue={suggestedNotes} className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" placeholder="O que pretende estudar nesta sessão?" />
             </label>
             <div className="sm:col-span-2"><button className="rounded-lg bg-blue-950 px-5 py-3 font-semibold text-white hover:bg-blue-900">Adicionar ao cronograma</button></div>
           </form>
