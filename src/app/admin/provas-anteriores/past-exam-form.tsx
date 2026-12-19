@@ -43,7 +43,7 @@ export default function PastExamForm({ action, exams, positions, selected }: Pro
     const yearText = String(formData.get("year") ?? "").trim();
     const year = Number(yearText);
 
-    if (!/^\\d{4}$/.test(yearText) || !Number.isInteger(year) || year < 1900 || year > 2100) {
+    if (!/^\d{4}$/.test(yearText) || !Number.isInteger(year) || year < 1900 || year > 2100) {
       setStatus("Informe um ano válido entre 1900 e 2100.");
       return;
     }
