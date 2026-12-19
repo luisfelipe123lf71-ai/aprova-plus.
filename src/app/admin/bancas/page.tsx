@@ -3,6 +3,11 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { ClearActionQuery } from "@/components/clear-action-query";
+
+function adminRedirect(path: string): never {
+  redirect(path, "replace");
+}
 
 type Board = {
   id: string;
@@ -44,8 +49,8 @@ async function BancasContent({
   await connection();
   const supabase = await createClient();
   const { data: authData, error: authError } = await supabase.auth.getClaims();
-  if (authError || !authData?.claims) redirect("/login");
-  if (authData.claims.app_metadata?.role !== "admin") redirect("/");
+  if (authError || !authData?.claims) adminRedirect("/login");
+  if (authData.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
   const params = await searchParams;
   const { data, error } = await supabase
@@ -57,8 +62,8 @@ async function BancasContent({
     "use server";
     const client = await createClient();
     const { data: claimsData, error: claimsError } = await client.auth.getClaims();
-    if (claimsError || !claimsData?.claims) redirect("/login");
-    if (claimsData.claims.app_metadata?.role !== "admin") redirect("/");
+    if (claimsError || !claimsData?.claims) adminRedirect("/login");
+    if (claimsData.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
     const id = String(formData.get("id") ?? "").trim();
     const name = String(formData.get("name") ?? "").trim();
@@ -68,7 +73,7 @@ async function BancasContent({
     if (
       !name || name.length > 200 || description.length > 2000 ||
       (id && !uuidPattern.test(id)) || !validHttpsUrl(websiteUrl)
-    ) redirect("/admin/bancas?resultado=dados-invalidos");
+    ) adminRedirect("/admin/bancas?resultado=dados-invalidos");
 
     const values = {
       name,
@@ -83,14 +88,14 @@ async function BancasContent({
         .eq("id", id)
         .select("id")
         .maybeSingle();
-      if (updateError) redirect("/admin/bancas?resultado=erro");
-      if (!updated) redirect("/admin/bancas?resultado=nao-encontrada");
+      if (updateError) adminRedirect("/admin/bancas?resultado=erro");
+      if (!updated) adminRedirect("/admin/bancas?resultado=nao-encontrada");
     } else {
       const { error: insertError } = await client.from("boards").insert(values);
-      if (insertError) redirect("/admin/bancas?resultado=erro");
+      if (insertError) adminRedirect("/admin/bancas?resultado=erro");
     }
 
-    redirect("/admin/bancas?resultado=salvo");
+    adminRedirect("/admin/bancas?resultado=salvo");
   }
 
   const messages: Record<string, string> = {
@@ -103,6 +108,7 @@ async function BancasContent({
 
   return (
     <main className="min-h-screen bg-slate-100">
+      <ClearActionQuery />
       <header className="bg-blue-950 px-6 py-5 text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <div>
