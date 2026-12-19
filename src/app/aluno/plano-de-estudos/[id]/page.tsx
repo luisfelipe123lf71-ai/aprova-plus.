@@ -6,6 +6,7 @@ import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
 import { createClient } from "@/lib/supabase/server";
 import SubjectTopicFields from "./subject-topic-fields";
 import SessionContentManager from "./session-content-manager";
+import QuestionPractice, { type PracticeQuestion } from "../../questoes/question-practice";
 import {
   deleteStudySession,
   saveStudyPlan,
@@ -95,11 +96,52 @@ async function PlanoEstudosContent({
     supabase.from("study_session_questions").select("study_session_id, question_id, question:questions(statement)").in("study_session_id", sessionIds),
   ]);
 
+  const linkedQuestionIds = [...new Set((linkedQuestions ?? []).map((item) => item.question_id))];
+  let linkedPracticeQuestions: Array<{ id: string; statement: string; difficulty: "easy" | "medium" | "hard" | null; subject_id: string | null; source_label: string | null }> = [];
+  let linkedPracticeAlternatives: Array<{ id: string; question_id: string; label: string; content: string; sort_order: number }> = [];
+  let linkedPracticeLoadError: { message: string } | null = null;
+
+  if (linkedQuestionIds.length) {
+    const [questionResult, alternativeResult] = await Promise.all([
+      supabase.from("questions").select("id, statement, difficulty, subject_id, source_label").in("id", linkedQuestionIds).eq("is_published", true),
+      supabase.from("alternatives").select("id, question_id, label, content, sort_order").in("question_id", linkedQuestionIds).order("sort_order"),
+    ]);
+    linkedPracticeQuestions = (questionResult.data ?? []) as typeof linkedPracticeQuestions;
+    linkedPracticeAlternatives = (alternativeResult.data ?? []) as typeof linkedPracticeAlternatives;
+    linkedPracticeLoadError = questionResult.error || alternativeResult.error;
+  }
+
+  const alternativesByQuestion = new Map<string, typeof linkedPracticeAlternatives>();
+  for (const alternative of linkedPracticeAlternatives) {
+    const current = alternativesByQuestion.get(alternative.question_id) ?? [];
+    current.push(alternative);
+    alternativesByQuestion.set(alternative.question_id, current);
+  }
+  const subjectNames = new Map((subjects ?? []).map((subject) => [subject.id, subject.name]));
+  const practiceQuestionsBySession = new Map<string, PracticeQuestion[]>();
+  for (const link of linkedQuestions ?? []) {
+    const question = linkedPracticeQuestions.find((item) => item.id === link.question_id);
+    if (!question) continue;
+    const alternatives = (alternativesByQuestion.get(question.id) ?? []).map((item) => ({ id: item.id, label: item.label, content: item.content }));
+    if (alternatives.length < 2) continue;
+    const current = practiceQuestionsBySession.get(link.study_session_id) ?? [];
+    current.push({
+      id: question.id,
+      statement: question.statement,
+      difficulty: question.difficulty,
+      subjectId: question.subject_id,
+      subjectName: question.subject_id ? subjectNames.get(question.subject_id) ?? null : null,
+      sourceLabel: question.source_label,
+      alternatives,
+    });
+    practiceQuestionsBySession.set(link.study_session_id, current);
+  }
+
   const { data: pastExamQuestionRows, error: pastExamQuestionsError } = plan.exam_id
     ? await supabase.from("past_exam_questions").select("question_id, past_exam:past_exams!inner(exam_id, is_published)").eq("past_exam.exam_id", plan.exam_id).eq("past_exam.is_published", true)
     : { data: [], error: null };
   const pastExamQuestionIds = new Set((pastExamQuestionRows ?? []).map((item) => item.question_id));
-  const contentLoadError = materialsError || questionsError || linkedMaterialsError || linkedQuestionsError || pastExamQuestionsError;
+  const contentLoadError = materialsError || questionsError || linkedMaterialsError || linkedQuestionsError || linkedPracticeLoadError || pastExamQuestionsError;
 
   const messages: Record<string, string> = {
     "plano-salvo": "Dados do plano atualizados.",
@@ -259,6 +301,21 @@ async function PlanoEstudosContent({
                         linkedMaterials={(linkedMaterials ?? []).filter((item) => item.study_session_id === session.id)}
                         linkedQuestions={(linkedQuestions ?? []).filter((item) => item.study_session_id === session.id)}
                       />
+                    )}
+                    {["general", "questions", "past_exam", "mixed"].includes(session.activity_type ?? "general") && !contentLoadError && (
+                      <section className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                        <h3 className="font-bold text-blue-950">Resolver questões desta atividade</h3>
+                        <p className="mt-1 text-sm text-slate-600">Responda às questões vinculadas e veja a correção imediatamente.</p>
+                        {(practiceQuestionsBySession.get(session.id) ?? []).length ? (
+                          <QuestionPractice
+                            questions={practiceQuestionsBySession.get(session.id) ?? []}
+                            subjects={[]}
+                            showFilters={false}
+                          />
+                        ) : (
+                          <p className="mt-3 rounded-lg bg-white p-4 text-sm text-slate-600">Vincule questões acima para começar a resolver esta atividade.</p>
+                        )}
+                      </section>
                     )}
                     <form action={deleteStudySession} className="mt-3 flex justify-end">
                       <input type="hidden" name="plan_id" value={plan.id} />
