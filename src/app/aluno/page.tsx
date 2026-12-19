@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import LogoutButton from "@/components/logout-button";
 import { createClient } from "@/lib/supabase/server";
 
 type JoinedRecord = Record<string, unknown>;
@@ -147,12 +148,15 @@ async function AlunoContent() {
           <Link href="/" className="text-2xl font-extrabold text-blue-950">
             Aprova<span className="text-amber-500">+</span>
           </Link>
-          <Link
-            href="/concursos"
-            className="text-sm font-semibold text-blue-800 hover:text-blue-600"
-          >
-            Concursos
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              href="/concursos"
+              className="text-sm font-semibold text-blue-800 hover:text-blue-600"
+            >
+              Concursos
+            </Link>
+            <LogoutButton />
+          </div>
         </div>
       </header>
 
