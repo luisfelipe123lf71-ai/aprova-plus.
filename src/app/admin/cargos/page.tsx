@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { ClearActionQuery } from "@/components/clear-action-query";
+import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
 
 type Exam = { id: string; title: string };
 type Position = {
@@ -258,9 +259,10 @@ async function CargosContent({
                 </form>
                 <form action={deletePosition} className="mt-2">
                   <input type="hidden" name="id" value={position.id} />
-                  <button className="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-700">
-                    Excluir cargo
-                  </button>
+                  <ConfirmDeleteButton
+                    label="Excluir cargo"
+                    className="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-700"
+                  />
                 </form>
               </details>
               {params.cargo === position.id && params.resultado && messages[params.resultado] && (
