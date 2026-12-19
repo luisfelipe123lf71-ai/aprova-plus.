@@ -3,6 +3,11 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { ClearActionQuery } from "@/components/clear-action-query";
+
+function adminRedirect(path: string): never {
+  redirect(path, "replace");
+}
 
 type Subject = { id: string; name: string };
 type Topic = { id: string; subject_id: string; parent_topic_id: string | null; name: string; description: string | null };
@@ -28,15 +33,15 @@ async function TopicosContent({
   await connection();
   const supabase = await createClient();
   const { data: authData, error: authError } = await supabase.auth.getClaims();
-  if (authError || !authData?.claims) redirect("/login");
-  if (authData.claims.app_metadata?.role !== "admin") redirect("/");
+  if (authError || !authData?.claims) adminRedirect("/login");
+  if (authData.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
   async function saveTopic(formData: FormData) {
     "use server";
     const client = await createClient();
     const { data, error } = await client.auth.getClaims();
-    if (error || !data?.claims) redirect("/login");
-    if (data.claims.app_metadata?.role !== "admin") redirect("/");
+    if (error || !data?.claims) adminRedirect("/login");
+    if (data.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
     const id = String(formData.get("id") ?? "").trim();
     const subjectId = String(formData.get("subject_id") ?? "").trim();
@@ -50,25 +55,25 @@ async function TopicosContent({
       (parentId && !uuidPattern.test(parentId)) ||
       !name || name.length > 150 || description.length > 2000 ||
       (id && parentId === id)
-    ) redirect("/admin/topicos?resultado=dados-invalidos");
+    ) adminRedirect("/admin/topicos?resultado=dados-invalidos");
 
     const { data: subject, error: subjectError } = await client
       .from("subjects").select("id").eq("id", subjectId).maybeSingle();
-    if (subjectError || !subject) redirect("/admin/topicos?resultado=disciplina-invalida");
+    if (subjectError || !subject) adminRedirect("/admin/topicos?resultado=disciplina-invalida");
 
     const { data: allTopics, error: topicsError } = await client
       .from("topics").select("id, subject_id, parent_topic_id");
-    if (topicsError) redirect("/admin/topicos?resultado=erro");
+    if (topicsError) adminRedirect("/admin/topicos?resultado=erro");
 
     const topicRows = (allTopics ?? []) as Pick<Topic, "id" | "subject_id" | "parent_topic_id">[];
     if (id && !topicRows.some((topic) => topic.id === id)) {
-      redirect("/admin/topicos?resultado=nao-encontrado");
+      adminRedirect("/admin/topicos?resultado=nao-encontrado");
     }
 
     if (parentId) {
       const parent = topicRows.find((topic) => topic.id === parentId);
       if (!parent || parent.subject_id !== subjectId) {
-        redirect("/admin/topicos?resultado=topico-pai-invalido");
+        adminRedirect("/admin/topicos?resultado=topico-pai-invalido");
       }
 
       // Walk up the selected parent's ancestry to prevent circular hierarchies.
@@ -76,7 +81,7 @@ async function TopicosContent({
       let current: string | null = parentId;
       while (current) {
         if (current === id || visited.has(current)) {
-          redirect("/admin/topicos?resultado=ciclo");
+          adminRedirect("/admin/topicos?resultado=ciclo");
         }
         visited.add(current);
         current = topicRows.find((topic) => topic.id === current)?.parent_topic_id ?? null;
@@ -93,13 +98,13 @@ async function TopicosContent({
     if (id) {
       const { data: updated, error: updateError } = await client
         .from("topics").update(values).eq("id", id).select("id").maybeSingle();
-      if (updateError) redirect("/admin/topicos?resultado=erro");
-      if (!updated) redirect("/admin/topicos?resultado=nao-encontrado");
+      if (updateError) adminRedirect("/admin/topicos?resultado=erro");
+      if (!updated) adminRedirect("/admin/topicos?resultado=nao-encontrado");
     } else {
       const { error: insertError } = await client.from("topics").insert(values);
-      if (insertError) redirect("/admin/topicos?resultado=erro");
+      if (insertError) adminRedirect("/admin/topicos?resultado=erro");
     }
-    redirect("/admin/topicos?resultado=salvo");
+    adminRedirect("/admin/topicos?resultado=salvo");
   }
 
   const params = await searchParams;
@@ -130,6 +135,7 @@ async function TopicosContent({
 
   return (
     <main className="min-h-screen bg-slate-100">
+      <ClearActionQuery />
       <header className="bg-blue-950 px-6 py-5 text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <div><p className="text-2xl font-extrabold">Aprova<span className="text-amber-400">+</span></p><p className="mt-1 text-sm text-blue-200">Gerenciamento de tópicos</p></div>
