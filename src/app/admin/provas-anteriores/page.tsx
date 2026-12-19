@@ -197,19 +197,6 @@ async function PastExamsContent({
   const examRows = (exams ?? []) as Exam[];
   const positionRows = (positions ?? []) as Position[];
   const pastExamRows = (pastExams ?? []) as PastExam[];
-  const selectedId = params.editar && uuidPattern.test(params.editar) ? params.editar : "";
-  const selectedRow = pastExamRows.find((item) => item.id === selectedId);
-  const selected = selectedRow ? {
-    id: selectedRow.id,
-    exam_id: selectedRow.exam_id,
-    position_id: selectedRow.position_id,
-    title: selectedRow.title,
-    year: selectedRow.year,
-    description: selectedRow.description,
-    pdf_storage_path: selectedRow.pdf_storage_path,
-    is_published: selectedRow.is_published,
-  } : null;
-
   const signedRows = await Promise.all(pastExamRows.map(async (item) => {
     const { data } = await supabase.storage.from(BUCKET).createSignedUrl(item.pdf_storage_path, 60 * 60);
     return { item, pdfUrl: data?.signedUrl ?? null };
@@ -256,12 +243,17 @@ async function PastExamsContent({
         {positionsError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">Não foi possível carregar os cargos.</p>}
         {pastExamsError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">Não foi possível carregar as provas anteriores.</p>}
 
-        <PastExamForm
-          action={savePastExam}
-          exams={examRows}
-          positions={positionRows}
-          selected={selected}
-        />
+        <details className="rounded-2xl bg-white p-6 shadow-sm">
+          <summary className="cursor-pointer list-none text-xl font-bold text-blue-950">Cadastrar prova anterior <span className="float-right text-sm text-blue-700">+</span></summary>
+          <div className="mt-4">
+            <PastExamForm
+              action={savePastExam}
+              exams={examRows}
+              positions={positionRows}
+              selected={null}
+            />
+          </div>
+        </details>
 
         <section className="space-y-4">
           <h2 className="text-xl font-bold text-blue-950">Provas cadastradas</h2>
@@ -282,7 +274,26 @@ async function PastExamsContent({
                       {pdfUrl ? <a href={pdfUrl} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm font-semibold text-blue-800 underline">Abrir PDF</a> : <p className="mt-2 text-xs text-red-700">Não foi possível gerar o link temporário do PDF.</p>}
                     </div>
                     <div className="flex gap-2">
-                      <Link href={`/admin/provas-anteriores?editar=${item.id}`} className="rounded-lg border border-blue-900 px-4 py-2 text-sm font-semibold text-blue-950">Editar</Link>
+                      <details className="min-w-0 flex-1">
+                        <summary className="cursor-pointer list-none rounded-lg border border-blue-900 px-4 py-2 text-center text-sm font-semibold text-blue-950">Editar</summary>
+                        <div className="mt-4">
+                          <PastExamForm
+                            action={savePastExam}
+                    exams={examRows}
+                    positions={positionRows}
+                    selected={{
+                      id: item.id,
+                      exam_id: item.exam_id,
+                      position_id: item.position_id,
+                      title: item.title,
+                      year: item.year,
+                      description: item.description,
+                      pdf_storage_path: item.pdf_storage_path,
+                      is_published: item.is_published,
+                    }}
+                          />
+                        </div>
+                      </details>
                       <form action={deletePastExam}>
                         <input type="hidden" name="id" value={item.id} />
                         <ConfirmDeleteButton />
