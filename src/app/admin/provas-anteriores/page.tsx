@@ -90,7 +90,7 @@ async function PastExamsContent({
       !uuidPattern.test(examId) ||
       (positionId && !uuidPattern.test(positionId)) ||
       !title || title.length > 200 ||
-      !/^\\d{4}$/.test(yearText) || Number(yearText) < 1900 || Number(yearText) > 2100 ||
+      !/^\d{4}$/.test(yearText) || Number(yearText) < 1900 || Number(yearText) > 2100 ||
       description.length > 5000 ||
       (uploadedPath && (!uploadedPath.startsWith("past-exams/") || uploadedPath.length > 500))
     ) {
@@ -128,11 +128,12 @@ async function PastExamsContent({
       redirect(`/admin/provas-anteriores?resultado=arquivo-obrigatorio${editQuery}`);
     }
     if (uploadedPath) {
-      const { data: verified, error: verifyError } = await client.storage
-        .from(BUCKET).createSignedUrl(uploadedPath, 60);
-      if (verifyError || !verified?.signedUrl) {
+      const { data: uploadedFile, error: verifyError } = await client.storage
+        .from(BUCKET).download(uploadedPath);
+      const header = uploadedFile ? await uploadedFile.slice(0, 1024).text() : "";
+      if (verifyError || !uploadedFile || !header.includes("%PDF-")) {
         await cleanupUploadedFile();
-      redirect(`/admin/provas-anteriores?resultado=erro-upload${editQuery}`);
+        redirect(`/admin/provas-anteriores?resultado=erro-upload${editQuery}`);
       }
     }
 
@@ -157,7 +158,7 @@ async function PastExamsContent({
     } else {
       const { error: insertError } = await client.from("past_exams").insert(values);
       if (insertError) {
-        if (uploadedPath) await client.storage.from(BUCKET).remove([uploadedPath]);
+        await cleanupUploadedFile();
         redirect("/admin/provas-anteriores?resultado=erro");
       }
     }
