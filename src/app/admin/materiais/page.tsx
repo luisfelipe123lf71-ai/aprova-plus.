@@ -3,8 +3,13 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { ClearActionQuery } from "@/components/clear-action-query";
 import MaterialForm from "./material-form";
 import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
+
+function adminRedirect(path: string): never {
+  redirect(path, "replace");
+}
 
 type Row = { id: string; [key: string]: unknown };
 type Material = {
@@ -74,8 +79,8 @@ async function MateriaisContent({
   await connection();
   const supabase = await createClient();
   const { data: authData, error: authError } = await supabase.auth.getClaims();
-  if (authError || !authData?.claims) redirect("/login");
-  if (authData.claims.app_metadata?.role !== "admin") redirect("/");
+  if (authError || !authData?.claims) adminRedirect("/login");
+  if (authData.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
   const params = await searchParams;
   const [
@@ -94,8 +99,8 @@ async function MateriaisContent({
     "use server";
     const client = await createClient();
     const { data: claimsData, error: claimsError } = await client.auth.getClaims();
-    if (claimsError || !claimsData?.claims) redirect("/login");
-    if (claimsData.claims.app_metadata?.role !== "admin") redirect("/");
+    if (claimsError || !claimsData?.claims) adminRedirect("/login");
+    if (claimsData.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
     const id = String(formData.get("id") ?? "").trim();
     const submittedTitle = String(formData.get("title") ?? "").trim();
@@ -120,7 +125,7 @@ async function MateriaisContent({
       (topicId && !uuidPattern.test(topicId)) ||
       (topicId && !subjectId) ||
       (uploadedPath && (!uploadedPath.startsWith("materials/") || uploadedPath.length > 300))
-    ) redirect("/admin/materiais?resultado=dados-invalidos");
+    ) adminRedirect("/admin/materiais?resultado=dados-invalidos");
 
     const linkOnly = kind === "article" || kind === "external_link";
     const fileOnly = kind === "pdf";
@@ -130,12 +135,12 @@ async function MateriaisContent({
       (!linkOnly && !fileOnly && method !== "link" && method !== "file") ||
       (method === "link" && !validHttpsUrl(url)) ||
       (method === "file" && !!url)
-    ) redirect("/admin/materiais?resultado=dados-invalidos");
+    ) adminRedirect("/admin/materiais?resultado=dados-invalidos");
 
     if (topicId) {
       const { data: topic, error: topicError } = await client.from("topics")
         .select("id").eq("id", topicId).eq("subject_id", subjectId).maybeSingle();
-      if (topicError || !topic) redirect("/admin/materiais?resultado=topico-invalido");
+      if (topicError || !topic) adminRedirect("/admin/materiais?resultado=topico-invalido");
     }
 
     const materialType = kind === "book" ? "pdf" : kind;
@@ -143,22 +148,22 @@ async function MateriaisContent({
     if (id) {
       const { data: existing, error: existingError } = await client.from("materials")
         .select("storage_path").eq("id", id).maybeSingle();
-      if (existingError || !existing) redirect("/admin/materiais?resultado=nao-encontrado");
+      if (existingError || !existing) adminRedirect("/admin/materiais?resultado=nao-encontrado");
       oldStoragePath = existing.storage_path;
     }
 
     if (method === "file" && !uploadedPath && !oldStoragePath) {
-      redirect("/admin/materiais?resultado=arquivo-obrigatorio");
+      adminRedirect("/admin/materiais?resultado=arquivo-obrigatorio");
     }
     if (method !== "file" && uploadedPath) {
-      redirect("/admin/materiais?resultado=dados-invalidos");
+      adminRedirect("/admin/materiais?resultado=dados-invalidos");
     }
 
     if (uploadedPath) {
       const { data: verifiedFile, error: verifyError } = await client.storage
         .from(BUCKET).createSignedUrl(uploadedPath, 60);
       if (verifyError || !verifiedFile?.signedUrl) {
-        redirect("/admin/materiais?resultado=erro-upload");
+        adminRedirect("/admin/materiais?resultado=erro-upload");
       }
     }
 
@@ -183,37 +188,37 @@ async function MateriaisContent({
         .update(values).eq("id", id).select("id").maybeSingle();
       if (updateError || !updated) {
         if (uploadedPath) await client.storage.from(BUCKET).remove([uploadedPath]);
-        redirect("/admin/materiais?resultado=erro");
+        adminRedirect("/admin/materiais?resultado=erro");
       }
     } else {
       const { error: insertError } = await client.from("materials").insert(values);
       if (insertError) {
         if (uploadedPath) await client.storage.from(BUCKET).remove([uploadedPath]);
-        redirect("/admin/materiais?resultado=erro");
+        adminRedirect("/admin/materiais?resultado=erro");
       }
     }
 
     if (oldStoragePath && oldStoragePath !== newStoragePath) {
       await client.storage.from(BUCKET).remove([oldStoragePath]);
     }
-    redirect("/admin/materiais?resultado=salvo");
+    adminRedirect("/admin/materiais?resultado=salvo");
   }
 
   async function deleteMaterial(formData: FormData) {
     "use server";
     const client = await createClient();
     const { data: claimsData, error: claimsError } = await client.auth.getClaims();
-    if (claimsError || !claimsData?.claims) redirect("/login");
-    if (claimsData.claims.app_metadata?.role !== "admin") redirect("/");
+    if (claimsError || !claimsData?.claims) adminRedirect("/login");
+    if (claimsData.claims.app_metadata?.role !== "admin") adminRedirect("/");
     const id = String(formData.get("id") ?? "").trim();
-    if (!uuidPattern.test(id)) redirect("/admin/materiais?resultado=dados-invalidos");
+    if (!uuidPattern.test(id)) adminRedirect("/admin/materiais?resultado=dados-invalidos");
     const { data: existing, error: readError } = await client.from("materials")
       .select("storage_path").eq("id", id).maybeSingle();
-    if (readError || !existing) redirect("/admin/materiais?resultado=nao-encontrado");
+    if (readError || !existing) adminRedirect("/admin/materiais?resultado=nao-encontrado");
     const { error } = await client.from("materials").delete().eq("id", id);
-    if (error) redirect("/admin/materiais?resultado=erro-excluir");
+    if (error) adminRedirect("/admin/materiais?resultado=erro-excluir");
     if (existing.storage_path) await client.storage.from(BUCKET).remove([existing.storage_path]);
-    redirect("/admin/materiais?resultado=excluido");
+    adminRedirect("/admin/materiais?resultado=excluido");
   }
 
   const materialRows = (materials ?? []) as Material[];
@@ -253,6 +258,7 @@ async function MateriaisContent({
 
   return (
     <main className="min-h-screen bg-slate-100">
+      <ClearActionQuery />
       <header className="bg-blue-950 px-6 py-5 text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <div>
