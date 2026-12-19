@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
 import { createClient } from "@/lib/supabase/server";
+import SubjectTopicFields from "./subject-topic-fields";
 import {
   deleteStudySession,
   saveStudyPlan,
@@ -151,18 +152,7 @@ async function PlanoEstudosContent({
             <label className="text-sm font-semibold text-slate-700">Quantidade de questões
               <input type="number" name="question_count" min="1" max="500" placeholder="Opcional" className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
             </label>
-            <label className="text-sm font-semibold text-slate-700">Disciplina
-              <select name="subject_id" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 font-normal">
-                <option value="">Sem disciplina definida</option>
-                {(subjects ?? []).map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}
-              </select>
-            </label>
-            <label className="text-sm font-semibold text-slate-700">Tópico
-              <select name="topic_id" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 font-normal">
-                <option value="">Sem tópico definido</option>
-                {(topics ?? []).map((topic) => <option key={topic.id} value={topic.id}>{topic.name}</option>)}
-              </select>
-            </label>
+            <SubjectTopicFields subjects={subjects ?? []} topics={topics ?? []} />
             <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Data e horário
               <input type="datetime-local" name="planned_for" required className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
             </label>
@@ -213,18 +203,12 @@ async function PlanoEstudosContent({
                           <option value="pending">Pendente</option><option value="in_progress">Em andamento</option><option value="completed">Concluída</option><option value="cancelled">Cancelada</option>
                         </select>
                       </label>
-                      <label className="text-sm font-semibold text-slate-700">Disciplina
-                        <select name="subject_id" defaultValue={session.subject_id ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 font-normal">
-                          <option value="">Sem disciplina definida</option>
-                          {(subjects ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                        </select>
-                      </label>
-                      <label className="text-sm font-semibold text-slate-700">Tópico
-                        <select name="topic_id" defaultValue={session.topic_id ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 font-normal">
-                          <option value="">Sem tópico definido</option>
-                          {(topics ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                        </select>
-                      </label>
+                      <SubjectTopicFields
+                        subjects={subjects ?? []}
+                        topics={topics ?? []}
+                        initialSubjectId={session.subject_id}
+                        initialTopicId={session.topic_id}
+                      />
                       <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Data e horário
                         <input type="datetime-local" name="planned_for" required defaultValue={localDateTime(session.planned_for)} className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
                       </label>
