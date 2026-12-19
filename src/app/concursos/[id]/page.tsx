@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import SelectExamButton from "../select-exam-button";
 
 export const instant = false;
 
@@ -108,6 +109,12 @@ export default async function ConcursoDetalhesPage({
             {statusLabels[exam.status] ?? exam.status}
           </span>
           <h1 className="mt-4 text-3xl font-extrabold text-blue-950">{exam.title}</h1>
+          <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-slate-600">
+              Comece a organizar sua preparação para este concurso.
+            </p>
+            <SelectExamButton examId={exam.id} />
+          </div>
           <div className="mt-7 grid gap-8 md:grid-cols-2">
             <div>
               <h2 className="text-lg font-bold text-blue-950">Informações gerais</h2>
