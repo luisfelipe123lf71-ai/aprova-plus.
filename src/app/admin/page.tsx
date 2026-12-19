@@ -38,6 +38,11 @@ async function AdminContent() {
       description: "Cadastrar e atualizar bancas organizadoras.",
     },
     {
+      href: "/admin/cargos",
+      title: "Gerenciar Cargos",
+      description: "Cadastrar cargos e vinculá-los aos concursos.",
+    },
+    {
       href: "/admin/disciplinas",
       title: "Disciplinas",
       description: "Cadastrar e organizar as matérias de estudo.",
