@@ -183,7 +183,7 @@ export async function attachStudyMaterial(formData: FormData) {
   const { data: material, error: materialError } = await supabase.from("materials")
     .select("id, subject_id, topic_id").eq("id", materialId).eq("is_published", true).maybeSingle();
   if (materialError || !material ||
-      (session.subject_id && material.subject_id && material.subject_id !== session.subject_id) ||
+      (session.subject_id && material.subject_id !== session.subject_id && !(material.subject_id === null && material.topic_id === null)) ||
       (session.topic_id && material.topic_id && material.topic_id !== session.topic_id)) {
     contentRedirect(planId, "erro");
   }
@@ -235,7 +235,7 @@ export async function attachStudyQuestion(formData: FormData) {
     .select("id, subject_id, topic_id, exam_id")
     .eq("id", questionId).eq("is_published", true).maybeSingle();
   if (questionError || !question ||
-      (session.subject_id && question.subject_id && question.subject_id !== session.subject_id) ||
+      (session.subject_id && question.subject_id !== session.subject_id && !(question.subject_id === null && question.topic_id === null)) ||
       (session.topic_id && question.topic_id && question.topic_id !== session.topic_id) ||
       (plan.exam_id && question.exam_id && question.exam_id !== plan.exam_id)) {
     contentRedirect(planId, "erro");
