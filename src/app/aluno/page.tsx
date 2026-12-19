@@ -359,6 +359,12 @@ async function AlunoContent() {
             Resolver questões
           </Link>
           <Link
+            href="/aluno/desempenho"
+            className="rounded-lg border border-blue-950 px-5 py-3 font-semibold text-blue-950 hover:bg-blue-50"
+          >
+            Meu desempenho
+          </Link>
+          <Link
             href="/aluno/historico"
             className="rounded-lg border border-blue-950 px-5 py-3 font-semibold text-blue-950 hover:bg-blue-50"
           >
