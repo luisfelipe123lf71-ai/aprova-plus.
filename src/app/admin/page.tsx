@@ -36,6 +36,16 @@ async function AdminContent() {
       title: "Bancas",
       description: "Cadastrar e atualizar bancas organizadoras.",
     },
+    {
+      href: "/admin/disciplinas",
+      title: "Disciplinas",
+      description: "Cadastrar e organizar as matérias de estudo.",
+    },
+    {
+      href: "/admin/topicos",
+      title: "Tópicos e subtópicos",
+      description: "Estruturar os conteúdos dentro de cada disciplina.",
+    },
   ];
 
   return (
