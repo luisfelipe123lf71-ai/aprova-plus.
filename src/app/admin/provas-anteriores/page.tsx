@@ -75,6 +75,16 @@ async function PastExamsContent({
     const isPublished = String(formData.get("is_published") ?? "false") === "true";
     const editQuery = id ? `&editar=${encodeURIComponent(id)}` : "";
 
+    const cleanupUploadedFile = async () => {
+      const safeUploadedPath = /^past-exams\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[A-Za-z0-9._-]{1,120}$/i;
+      if (!safeUploadedPath.test(uploadedPath)) return;
+      const { data: linked, error: linkedError } = await client.from("past_exams")
+        .select("id").eq("pdf_storage_path", uploadedPath).maybeSingle();
+      if (!linkedError && !linked) {
+        await client.storage.from(BUCKET).remove([uploadedPath]);
+      }
+    };
+
     if (
       (id && !uuidPattern.test(id)) ||
       !uuidPattern.test(examId) ||
@@ -83,23 +93,35 @@ async function PastExamsContent({
       !/^\\d{4}$/.test(yearText) || Number(yearText) < 1900 || Number(yearText) > 2100 ||
       description.length > 5000 ||
       (uploadedPath && (!uploadedPath.startsWith("past-exams/") || uploadedPath.length > 500))
-    ) redirect(`/admin/provas-anteriores?resultado=dados-invalidos${editQuery}`);
+    ) {
+      await cleanupUploadedFile();
+      redirect(`/admin/provas-anteriores?resultado=dados-invalidos${editQuery}`);
+    }
 
     const { data: exam, error: examError } = await client.from("exams")
       .select("id").eq("id", examId).maybeSingle();
-    if (examError || !exam) redirect(`/admin/provas-anteriores?resultado=concurso-invalido${editQuery}`);
+    if (examError || !exam) {
+      await cleanupUploadedFile();
+      redirect(`/admin/provas-anteriores?resultado=concurso-invalido${editQuery}`);
+    }
 
     if (positionId) {
       const { data: position, error: positionError } = await client.from("positions")
         .select("id").eq("id", positionId).eq("exam_id", examId).maybeSingle();
-      if (positionError || !position) redirect(`/admin/provas-anteriores?resultado=cargo-invalido${editQuery}`);
+      if (positionError || !position) {
+        await cleanupUploadedFile();
+        redirect(`/admin/provas-anteriores?resultado=cargo-invalido${editQuery}`);
+      }
     }
 
     let oldStoragePath: string | null = null;
     if (id) {
       const { data: existing, error: existingError } = await client.from("past_exams")
         .select("pdf_storage_path").eq("id", id).maybeSingle();
-      if (existingError || !existing) redirect("/admin/provas-anteriores?resultado=nao-encontrado");
+      if (existingError || !existing) {
+        await cleanupUploadedFile();
+        redirect("/admin/provas-anteriores?resultado=nao-encontrado");
+      }
       oldStoragePath = existing.pdf_storage_path;
     }
     if (!uploadedPath && !oldStoragePath) {
@@ -109,7 +131,8 @@ async function PastExamsContent({
       const { data: verified, error: verifyError } = await client.storage
         .from(BUCKET).createSignedUrl(uploadedPath, 60);
       if (verifyError || !verified?.signedUrl) {
-        redirect(`/admin/provas-anteriores?resultado=erro-upload${editQuery}`);
+        await cleanupUploadedFile();
+      redirect(`/admin/provas-anteriores?resultado=erro-upload${editQuery}`);
       }
     }
 
@@ -128,7 +151,7 @@ async function PastExamsContent({
       const { data: updated, error: updateError } = await client.from("past_exams")
         .update(values).eq("id", id).select("id").maybeSingle();
       if (updateError || !updated) {
-        if (uploadedPath) await client.storage.from(BUCKET).remove([uploadedPath]);
+        await cleanupUploadedFile();
         redirect(`/admin/provas-anteriores?resultado=erro${editQuery}`);
       }
     } else {
