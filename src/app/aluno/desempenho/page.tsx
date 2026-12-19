@@ -342,7 +342,7 @@ async function AlunoDesempenhoContent() {
                       <div className="mt-4 flex flex-wrap gap-2">
                         {activePlans.map((plan) => (
                           <Link key={plan.id} href={"/aluno/plano-de-estudos/" + plan.id} className="inline-flex rounded-lg border border-blue-950 px-4 py-2 text-sm font-semibold text-blue-950 hover:bg-blue-50">
-                            Adicionar ao plano: {plan.title}
+                            Abrir plano para incluir: {plan.title}
                           </Link>
                         ))}
                       </div>
