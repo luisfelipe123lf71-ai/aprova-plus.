@@ -233,14 +233,7 @@ async function AdminQuestoesContent({
     supabase.from("topics").select("id, subject_id, name").order("name"),
   ]);
 
-  const selectedId = params.editar && uuidPattern.test(params.editar) ? params.editar : "";
-  const selectedQuestion = ((questions ?? []) as Row[]).find((item) => item.id === selectedId) ?? null;
-  const { data: selectedAlternatives, error: selectedAlternativesError } = selectedId
-    ? await supabase.from("alternatives").select("id, question_id, label, content, sort_order").eq("question_id", selectedId).order("sort_order")
-    : { data: [], error: null };
-  const alternativeMap = new Map(
-    ((selectedAlternatives ?? []) as Alternative[]).map((item) => [item.label, item.content]),
-  );
+  const alternativeMap = new Map<string, string>();
 
   const messages: Record<string, string> = {
     salvo: "Questão salva. O gabarito foi atualizado.",
@@ -307,22 +300,20 @@ async function AdminQuestoesContent({
         {selectedAlternativesError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">Não foi possível carregar as alternativas desta questão.</p>}
         {referenceData && <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Não foi possível carregar {referenceData.label}s. O cadastro pode ficar incompleto.</p>}
 
-        <form action={saveQuestion} className="space-y-5 rounded-2xl bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-bold text-blue-950">{selectedQuestion ? "Editar questão" : "Cadastrar questão"}</h2>
-            {selectedQuestion && <Link href="/admin/questoes" className="text-sm font-semibold text-blue-800 underline">Cancelar edição</Link>}
-          </div>
-          {selectedQuestion && <input type="hidden" name="id" value={selectedQuestion.id} />}
+        <details className="rounded-2xl bg-white p-6 shadow-sm">
+          <summary className="cursor-pointer list-none text-xl font-bold text-blue-950">Cadastrar questão <span className="float-right text-sm text-blue-700">+</span></summary>
+        <form action={saveQuestion} className="mt-4 space-y-5 rounded-2xl bg-slate-50 p-6 shadow-sm">
+          <h3 className="text-lg font-bold text-blue-950">Cadastrar questão</h3>
 
           <label className="block text-sm font-semibold text-slate-700">Enunciado *
-            <textarea name="statement" required maxLength={20000} rows={6} defaultValue={field(selectedQuestion, "statement")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Digite o enunciado completo da questão." />
+            <textarea name="statement" required maxLength={20000} rows={6} defaultValue={"" /* field omitted */ "statement")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Digite o enunciado completo da questão." />
           </label>
 
           <div className="grid gap-4 md:grid-cols-2">
-            {referenceSelect("exam_id", "Concurso", (exams ?? []) as Row[], field(selectedQuestion, "exam_id"))}
-            {referenceSelect("board_id", "Banca", (boards ?? []) as Row[], field(selectedQuestion, "board_id"))}
-            {referenceSelect("subject_id", "Disciplina", (subjects ?? []) as Row[], field(selectedQuestion, "subject_id"))}
-            {referenceSelect("topic_id", "Tópico", (topics ?? []) as Row[], field(selectedQuestion, "topic_id"))}
+            {referenceSelect("exam_id", "Concurso", (exams ?? []) as Row[], "" /* field omitted */ "exam_id"))}
+            {referenceSelect("board_id", "Banca", (boards ?? []) as Row[], "" /* field omitted */ "board_id"))}
+            {referenceSelect("subject_id", "Disciplina", (subjects ?? []) as Row[], "" /* field omitted */ "subject_id"))}
+            {referenceSelect("topic_id", "Tópico", (topics ?? []) as Row[], "" /* field omitted */ "topic_id"))}
           </div>
           <p className="text-xs text-slate-500">O tópico deve pertencer à disciplina selecionada. Se necessário, deixe o tópico como “Não informado”.</p>
 
@@ -336,7 +327,7 @@ async function AdminQuestoesContent({
                   required={label !== "E"}
                   maxLength={5000}
                   rows={2}
-                  defaultValue={alternativeMap.get(label) ?? ""}
+                  defaultValue=""
                   className="mt-1 w-full rounded-lg border border-slate-300 p-3"
                   placeholder={label === "E" ? "Preencha somente se a questão tiver cinco alternativas." : `Texto da alternativa ${label}`}
                 />
@@ -350,24 +341,24 @@ async function AdminQuestoesContent({
               {labels.map((label) => <option key={label} value={label}>{label}</option>)}
             </select>
           </label>
-          {selectedQuestion && <p className="text-xs text-amber-700">Por segurança, selecione novamente o gabarito ao editar. O gabarito anterior não é exposto na tela administrativa.</p>}
+          {null && <p className="text-xs text-amber-700"></p>}
 
           <label className="block text-sm font-semibold text-slate-700">Explicação / comentário
-            <textarea name="explanation" maxLength={20000} rows={4} defaultValue={field(selectedQuestion, "explanation")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Explique por que a alternativa escolhida está correta." />
+            <textarea name="explanation" maxLength={20000} rows={4} defaultValue={"" /* field omitted */ "explanation")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Explique por que a alternativa escolhida está correta." />
           </label>
 
           <div className="grid gap-4 md:grid-cols-2">
             <label className="block text-sm font-semibold text-slate-700">Fonte / identificação
-              <input name="source_label" maxLength={300} defaultValue={field(selectedQuestion, "source_label")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Ex.: PC-RO 2022 — Cebraspe" />
+              <input name="source_label" maxLength={300} defaultValue={"" /* field omitted */ "source_label")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Ex.: PC-RO 2022 — Cebraspe" />
             </label>
             <label className="block text-sm font-semibold text-slate-700">Link da fonte (HTTPS)
-              <input name="source_url" type="url" defaultValue={field(selectedQuestion, "source_url")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="https://..." />
+              <input name="source_url" type="url" defaultValue={"" /* field omitted */ "source_url")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="https://..." />
             </label>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
             <label className="block text-sm font-semibold text-slate-700">Dificuldade
-              <select name="difficulty" defaultValue={field(selectedQuestion, "difficulty")} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
+              <select name="difficulty" defaultValue={"" /* field omitted */ "difficulty")} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
                 <option value="">Não informada</option>
                 <option value="easy">Fácil</option>
                 <option value="medium">Média</option>
@@ -375,7 +366,7 @@ async function AdminQuestoesContent({
               </select>
             </label>
             <label className="block text-sm font-semibold text-slate-700">Disponibilidade
-              <select name="is_published" defaultValue={booleanField(selectedQuestion, "is_published") ? "true" : "false"} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
+              <select name="is_published" defaultValue={"false"} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
                 <option value="false">Salvar como rascunho</option>
                 <option value="true">Publicar para os alunos</option>
               </select>
@@ -383,9 +374,11 @@ async function AdminQuestoesContent({
           </div>
 
           <button className="rounded-lg bg-blue-950 px-6 py-3 font-bold text-white hover:bg-blue-900">
-            {selectedQuestion ? "Salvar alterações" : "Cadastrar questão"}
+            {null ? "Cadastrar questão"}
           </button>
         </form>
+
+        </details>
 
         <section className="space-y-4">
           <h2 className="text-xl font-bold text-blue-950">Questões cadastradas</h2>
@@ -404,7 +397,62 @@ async function AdminQuestoesContent({
                         {field(question, "difficulty") || "Dificuldade não informada"}
                       </p>
                     </div>
-                    <Link href={`/admin/questoes?editar=${question.id}`} className="shrink-0 rounded-lg border border-blue-900 px-4 py-2 text-sm font-semibold text-blue-950">Editar</Link>
+                    <details className="shrink-0">
+                      <summary className="cursor-pointer list-none rounded-lg border border-blue-900 px-4 py-2 text-sm font-semibold text-blue-950">Editar</summary>
+                      <div className="mt-4 w-full">
+                        <form action={saveQuestion} className="space-y-5 rounded-2xl bg-slate-50 p-6 shadow-sm">
+                          <input type="hidden" name="id" value={question.id} />
+                          <label className="block text-sm font-semibold text-slate-700">Enunciado *
+                            <textarea name="statement" required maxLength={20000} rows={6} defaultValue={field(question, "statement")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" />
+                          </label>
+                          <div className="grid gap-4 md:grid-cols-2">
+                            {referenceSelect("exam_id", "Concurso", (exams ?? []) as Row[], field(question, "exam_id"))}
+                            {referenceSelect("board_id", "Banca", (boards ?? []) as Row[], field(question, "board_id"))}
+                            {referenceSelect("subject_id", "Disciplina", (subjects ?? []) as Row[], field(question, "subject_id"))}
+                            {referenceSelect("topic_id", "Tópico", (topics ?? []) as Row[], field(question, "topic_id"))}
+                          </div>
+                          <fieldset className="space-y-3">
+                            <legend className="text-sm font-bold text-blue-950">Alternativas</legend>
+                            {labels.map((label) => (
+                              <label key={label} className="block text-sm font-semibold text-slate-700">
+                                Alternativa {label}{label !== "E" ? " *" : " (opcional)"}
+                                <textarea name={`alternative_${label}`} required={label !== "E"} maxLength={5000} rows={2} defaultValue="" className="mt-1 w-full rounded-lg border border-slate-300 p-3" />
+                              </label>
+                            ))}
+                          </fieldset>
+                          <label className="block text-sm font-semibold text-slate-700">Gabarito *
+                            <select name="correct_label" required defaultValue="" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
+                              <option value="" disabled>Selecione a alternativa correta</option>
+                              {labels.map((label) => <option key={label} value={label}>{label}</option>)}
+                            </select>
+                          </label>
+                          <label className="block text-sm font-semibold text-slate-700">Explicação / comentário
+                            <textarea name="explanation" maxLength={20000} rows={4} defaultValue={field(question, "explanation")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" />
+                          </label>
+                          <div className="grid gap-4 md:grid-cols-2">
+                            <label className="block text-sm font-semibold text-slate-700">Fonte / identificação
+                              <input name="source_label" maxLength={300} defaultValue={field(question, "source_label")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" />
+                            </label>
+                            <label className="block text-sm font-semibold text-slate-700">Link da fonte (HTTPS)
+                              <input name="source_url" type="url" defaultValue={field(question, "source_url")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" />
+                            </label>
+                          </div>
+                          <div className="grid gap-4 md:grid-cols-2">
+                            <label className="block text-sm font-semibold text-slate-700">Dificuldade
+                              <select name="difficulty" defaultValue={field(question, "difficulty")} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
+                                <option value="">Não informada</option><option value="easy">Fácil</option><option value="medium">Média</option><option value="hard">Difícil</option>
+                              </select>
+                            </label>
+                            <label className="block text-sm font-semibold text-slate-700">Disponibilidade
+                              <select name="is_published" defaultValue={booleanField(question, "is_published") ? "true" : "false"} className="mt-1 w-full rounded-lg border border-slate-300 p-3">
+                                <option value="false">Salvar como rascunho</option><option value="true">Publicar para os alunos</option>
+                              </select>
+                            </label>
+                          </div>
+                          <button className="rounded-lg bg-blue-950 px-6 py-3 font-bold text-white">Salvar alterações</button>
+                        </form>
+                      </div>
+                    </details>
                   </div>
                 </article>
               ))}
