@@ -156,7 +156,7 @@ async function ownedSessionForContent(
     .eq("id", sessionId).eq("user_id", userId).maybeSingle();
 }
 
-function contentRedirect(planId: string, result: "conteudo-salvo" | "conteudo-removido" | "erro") {
+function contentRedirect(planId: string, result: "conteudo-salvo" | "conteudo-removido" | "erro"): never {
   redirect(`/aluno/plano-de-estudos/${planId}?resultado=${result}`);
 }
 
