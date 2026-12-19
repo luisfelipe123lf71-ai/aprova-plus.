@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import PastExamForm from "./past-exam-form";
 import { ClearActionQuery } from "@/components/clear-action-query";
+import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
 
 type Exam = { id: string; title: string; board_id: string | null };
 type Position = { id: string; exam_id: string; title: string };
@@ -280,7 +281,7 @@ async function PastExamsContent({
                       <Link href={`/admin/provas-anteriores?editar=${item.id}`} className="rounded-lg border border-blue-900 px-4 py-2 text-sm font-semibold text-blue-950">Editar</Link>
                       <form action={deletePastExam}>
                         <input type="hidden" name="id" value={item.id} />
-                        <button className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700">Excluir</button>
+                        <ConfirmDeleteButton />
                       </form>
                     </div>
                   </div>
