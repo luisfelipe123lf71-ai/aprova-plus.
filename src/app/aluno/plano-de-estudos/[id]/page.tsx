@@ -143,6 +143,23 @@ async function PlanoEstudosContent({
   const pastExamQuestionIds = new Set((pastExamQuestionRows ?? []).map((item) => item.question_id));
   const contentLoadError = materialsError || questionsError || linkedMaterialsError || linkedQuestionsError || linkedPracticeLoadError || pastExamQuestionsError;
 
+  const { data: sessionAttempts, error: sessionAttemptsError } = sessionIds.length
+    ? await supabase.from("question_attempts")
+        .select("study_session_id, is_correct")
+        .eq("user_id", userId)
+        .in("study_session_id", sessionIds)
+    : { data: [], error: null };
+
+  const performanceBySession = new Map<string, { answered: number; correct: number; incorrect: number }>();
+  for (const attempt of sessionAttempts ?? []) {
+    if (!attempt.study_session_id) continue;
+    const current = performanceBySession.get(attempt.study_session_id) ?? { answered: 0, correct: 0, incorrect: 0 };
+    current.answered += 1;
+    if (attempt.is_correct === true) current.correct += 1;
+    if (attempt.is_correct === false) current.incorrect += 1;
+    performanceBySession.set(attempt.study_session_id, current);
+  }
+
   const messages: Record<string, string> = {
     "plano-salvo": "Dados do plano atualizados.",
     "sessao-salva": "Sessão de estudo salva.",
@@ -302,6 +319,33 @@ async function PlanoEstudosContent({
                         linkedQuestions={(linkedQuestions ?? []).filter((item) => item.study_session_id === session.id)}
                       />
                     )}
+                    {performanceBySession.has(session.id) && (() => {
+                      const performance = performanceBySession.get(session.id)!;
+                      const percentage = performance.answered
+                        ? Math.round((performance.correct / performance.answered) * 100)
+                        : 0;
+                      return (
+                        <section className="mt-6 rounded-xl border border-blue-100 bg-white p-4">
+                          <h3 className="font-bold text-blue-950">Desempenho nesta atividade</h3>
+                          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                            <div className="rounded-lg bg-slate-50 p-3">
+                              <strong className="block text-xl text-blue-950">{performance.answered}</strong>
+                              <span className="text-xs text-slate-600">Respondidas</span>
+                            </div>
+                            <div className="rounded-lg bg-emerald-50 p-3">
+                              <strong className="block text-xl text-emerald-800">{performance.correct}</strong>
+                              <span className="text-xs text-emerald-800">Acertos</span>
+                            </div>
+                            <div className="rounded-lg bg-red-50 p-3">
+                              <strong className="block text-xl text-red-800">{performance.incorrect}</strong>
+                              <span className="text-xs text-red-800">Erros</span>
+                            </div>
+                          </div>
+                          <p className="mt-3 text-sm font-semibold text-blue-950">Aproveitamento: {percentage}%</p>
+                        </section>
+                      );
+                    })()}
+                    {sessionAttemptsError && <p role="alert" className="mt-3 text-sm text-red-700">Não foi possível carregar o desempenho desta atividade.</p>}
                     {["general", "questions", "past_exam", "mixed"].includes(session.activity_type ?? "general") && !contentLoadError && (
                       <section className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
                         <h3 className="font-bold text-blue-950">Resolver questões desta atividade</h3>
@@ -311,6 +355,7 @@ async function PlanoEstudosContent({
                             questions={practiceQuestionsBySession.get(session.id) ?? []}
                             subjects={[]}
                             showFilters={false}
+                            studySessionId={session.id}
                           />
                         ) : (
                           <p className="mt-3 rounded-lg bg-white p-4 text-sm text-slate-600">Vincule questões acima para começar a resolver esta atividade.</p>
