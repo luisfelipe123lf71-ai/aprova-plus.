@@ -27,7 +27,7 @@ function validOptionalNumber(value: string, allowDecimal: boolean): boolean {
 export default function AdminCargosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ resultado?: string }>;
+  searchParams: Promise<{ resultado?: string; cargo?: string }>;
 }) {
   return (
     <Suspense fallback={<main className="min-h-screen bg-slate-100 p-8">Carregando cargos...</main>}>
@@ -72,6 +72,7 @@ async function CargosContent({
     const educationLevel = String(formData.get("education_level") ?? "").trim();
     const description = String(formData.get("description") ?? "").trim();
 
+    const cargoQuery = id ? `&cargo=${encodeURIComponent(id)}` : "";
     if (
       !title || title.length > 200 ||
       !uuidPattern.test(examId) ||
@@ -80,7 +81,7 @@ async function CargosContent({
       !validOptionalNumber(salary, true) ||
       educationLevel.length > 120 ||
       description.length > 3000
-    ) redirect("/admin/cargos?resultado=dados-invalidos");
+    ) redirect(`/admin/cargos?resultado=dados-invalidos${cargoQuery}`);
 
     const values = {
       exam_id: examId,
@@ -98,14 +99,14 @@ async function CargosContent({
         .eq("id", id)
         .select("id")
         .maybeSingle();
-      if (updateError) redirect("/admin/cargos?resultado=erro");
-      if (!updated) redirect("/admin/cargos?resultado=nao-encontrado");
+      if (updateError) redirect(`/admin/cargos?resultado=erro&cargo=${encodeURIComponent(id)}`);
+      if (!updated) redirect(`/admin/cargos?resultado=nao-encontrado&cargo=${encodeURIComponent(id)}`);
     } else {
       const { error: insertError } = await client.from("positions").insert(values);
       if (insertError) redirect("/admin/cargos?resultado=erro");
     }
 
-    redirect("/admin/cargos?resultado=salvo");
+    redirect(id ? `/admin/cargos?resultado=salvo&cargo=${encodeURIComponent(id)}` : "/admin/cargos?resultado=salvo");
   }
 
   async function deletePosition(formData: FormData) {
@@ -123,9 +124,9 @@ async function CargosContent({
       .eq("id", id)
       .select("id")
       .maybeSingle();
-    if (deleteError) redirect("/admin/cargos?resultado=em-uso");
-    if (!deleted) redirect("/admin/cargos?resultado=nao-encontrado");
-    redirect("/admin/cargos?resultado=excluido");
+    if (deleteError) redirect(`/admin/cargos?resultado=em-uso&cargo=${encodeURIComponent(id)}`);
+    if (!deleted) redirect(`/admin/cargos?resultado=nao-encontrado&cargo=${encodeURIComponent(id)}`);
+    redirect(`/admin/cargos?resultado=excluido&cargo=${encodeURIComponent(id)}`);
   }
 
   const messages: Record<string, string> = {
@@ -155,12 +156,7 @@ async function CargosContent({
           <p className="mt-2 text-slate-600">Cadastre cargos e vincule cada um ao seu concurso.</p>
         </div>
 
-        {params.resultado && messages[params.resultado] && (
-          <p role="status" className="rounded-xl bg-blue-50 p-4 text-sm text-blue-950">
-            {messages[params.resultado]}
-          </p>
-        )}
-        {examsError && (
+                {examsError && (
           <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">
             Não foi possível carregar os concursos.
           </p>
@@ -173,6 +169,11 @@ async function CargosContent({
 
         <form action={savePosition} className="space-y-4 rounded-2xl bg-white p-6 shadow-sm">
           <h2 className="text-xl font-bold text-blue-950">Cadastrar cargo</h2>
+          {!params.cargo && params.resultado && messages[params.resultado] && (
+            <p role={params.resultado === "salvo" ? "status" : "alert"} className={`rounded-xl p-3 text-sm ${params.resultado === "salvo" ? "bg-green-50 text-green-800" : "bg-red-50 text-red-800"}`}>
+              {messages[params.resultado]}
+            </p>
+          )}
           <input type="hidden" name="id" value="" />
           <label className="block text-sm font-medium text-slate-700">Concurso *
             <select name="exam_id" required defaultValue="" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
@@ -214,8 +215,17 @@ async function CargosContent({
           )}
           <div className="space-y-5">
             {((positions ?? []) as Position[]).map((position) => (
-              <div key={position.id} className="border-t border-slate-200 pt-5">
-                <form action={savePosition} className="grid gap-3 md:grid-cols-2">
+              <details key={position.id} open={params.cargo === position.id && params.resultado !== "salvo" && params.resultado !== "excluido"} className="border-t border-slate-200 pt-5">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg p-2 font-semibold text-blue-950 hover:bg-slate-50">
+                  <span>{position.title}</span>
+                  <span className="text-sm text-blue-700">Editar <span aria-hidden="true">⌄</span></span>
+                </summary>
+                {params.cargo === position.id && params.resultado && messages[params.resultado] && (
+                  <p role={params.resultado === "salvo" ? "status" : "alert"} className={`my-3 rounded-xl p-3 text-sm ${params.resultado === "salvo" ? "bg-green-50 text-green-800" : "bg-red-50 text-red-800"}`}>
+                    {messages[params.resultado]}
+                  </p>
+                )}
+                <form action={savePosition} className="mt-3 grid gap-3 rounded-xl bg-slate-50 p-4 md:grid-cols-2">
                   <input type="hidden" name="id" value={position.id} />
                   <label className="text-sm text-slate-700">Concurso
                     <select name="exam_id" required defaultValue={position.exam_id} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2">
@@ -240,7 +250,7 @@ async function CargosContent({
                     <textarea name="description" maxLength={3000} rows={2} defaultValue={position.description ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 p-2" />
                   </label>
                   <div className="md:col-span-2">
-                    <button className="rounded-lg bg-blue-950 px-4 py-2 font-semibold text-white">Salvar edição</button>
+                    <button className="rounded-lg bg-blue-950 px-4 py-2 font-semibold text-white">Salvar</button>
                   </div>
                 </form>
                 <form action={deletePosition} className="mt-2">
@@ -249,7 +259,7 @@ async function CargosContent({
                     Excluir cargo
                   </button>
                 </form>
-              </div>
+              </details>
             ))}
           </div>
         </div>
