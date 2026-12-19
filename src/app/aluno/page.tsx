@@ -365,12 +365,6 @@ async function AlunoContent() {
             Meu desempenho
           </Link>
           <Link
-            href="/aluno/historico"
-            className="rounded-lg border border-blue-950 px-5 py-3 font-semibold text-blue-950 hover:bg-blue-50"
-          >
-            Histórico de questões
-          </Link>
-          <Link
             href="/aluno/materiais"
             className="rounded-lg bg-amber-500 px-5 py-3 font-semibold text-blue-950 hover:bg-amber-400"
           >
