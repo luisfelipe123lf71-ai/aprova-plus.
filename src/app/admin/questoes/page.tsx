@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { ClearActionQuery } from "@/components/clear-action-query";
+import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
 
 function adminRedirect(path: string): never {
   redirect(path, "replace");
@@ -218,6 +219,23 @@ async function AdminQuestoesContent({
     adminRedirect("/admin/questoes?resultado=salvo");
   }
 
+  async function deleteQuestion(formData: FormData) {
+    "use server";
+    const client = await createClient();
+    const { data, error } = await client.auth.getClaims();
+    if (error || !data?.claims) adminRedirect("/login");
+    if (data.claims.app_metadata?.role !== "admin") adminRedirect("/");
+
+    const id = String(formData.get("id") ?? "").trim();
+    if (!uuidPattern.test(id)) adminRedirect("/admin/questoes?resultado=dados-invalidos");
+
+    const { data: deleted, error: deleteError } = await client
+      .from("questions").delete().eq("id", id).select("id").maybeSingle();
+    if (deleteError) adminRedirect("/admin/questoes?resultado=erro-excluir");
+    if (!deleted) adminRedirect("/admin/questoes?resultado=nao-encontrada");
+    adminRedirect("/admin/questoes?resultado=excluida");
+  }
+
   const params = await searchParams;
   const [
     { data: questions, error: questionsError },
@@ -244,6 +262,8 @@ async function AdminQuestoesContent({
 
   const messages: Record<string, string> = {
     salvo: "Questão salva. O gabarito foi atualizado.",
+    excluida: "Questão excluída com sucesso.",
+    "erro-excluir": "Não foi possível excluir a questão. Ela pode estar vinculada a tentativas ou provas anteriores.",
     "dados-invalidos": "Preencha o enunciado, as alternativas A–D e escolha um gabarito válido. A alternativa E é opcional.",
     "topico-invalido": "O tópico selecionado não pertence à disciplina escolhida.",
     erro: "Não foi possível salvar a questão.",
@@ -460,6 +480,10 @@ async function AdminQuestoesContent({
                         </form>
                       </div>
                     </details>
+                    <form action={deleteQuestion} className="shrink-0">
+                      <input type="hidden" name="id" value={question.id} />
+                      <ConfirmDeleteButton />
+                    </form>
                   </div>
                 </article>
               ))}
