@@ -343,6 +343,12 @@ async function AlunoContent() {
 
         <nav aria-label="Atalhos do painel" className="mt-12 flex flex-wrap gap-3">
           <Link
+            href="/aluno/materiais"
+            className="rounded-lg bg-amber-500 px-5 py-3 font-semibold text-blue-950 hover:bg-amber-400"
+          >
+            Materiais de estudo
+          </Link>
+          <Link
             href="/concursos"
             className="rounded-lg bg-blue-950 px-5 py-3 font-semibold text-white hover:bg-blue-900"
           >
