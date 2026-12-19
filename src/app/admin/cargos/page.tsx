@@ -39,7 +39,7 @@ export default function AdminCargosPage({
 async function CargosContent({
   searchParams,
 }: {
-  searchParams: Promise<{ resultado?: string }>;
+  searchParams: Promise<{ resultado?: string; cargo?: string }>;
 }) {
   await connection();
   const supabase = await createClient();
@@ -210,6 +210,11 @@ async function CargosContent({
 
         <div className="rounded-2xl bg-white p-6 shadow-sm">
           <h2 className="mb-4 text-xl font-bold text-blue-950">Cargos cadastrados</h2>
+          {params.resultado === "excluido" && (
+            <p role="status" className="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">
+              Cargo excluído com sucesso.
+            </p>
+          )}
           {!positionsError && (!positions || positions.length === 0) && (
             <p className="text-sm text-slate-600">Nenhum cargo cadastrado.</p>
           )}
