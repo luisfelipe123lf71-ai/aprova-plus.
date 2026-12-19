@@ -251,15 +251,29 @@ async function AdminConcursosContent({
           .from("exams")
           .update(values)
           .eq("id", id)
-          .select("id")
+          .select("id, board_id")
           .maybeSingle()
-      : await client.from("exams").insert(values).select("id").single();
+      : await client
+          .from("exams")
+          .insert(values)
+          .select("id, board_id")
+          .single();
 
-    redirect(
-      result.error || !result.data
-        ? "/admin/concursos?resultado=erro"
-        : "/admin/concursos?resultado=salvo",
-    );
+    if (result.error) {
+      redirect(
+        `/admin/concursos?resultado=erro&codigo=${encodeURIComponent(result.error.code || "desconhecido")}`,
+      );
+    }
+
+    if (!result.data) {
+      redirect("/admin/concursos?resultado=nao-encontrado");
+    }
+
+    if (result.data.board_id !== boardId) {
+      redirect("/admin/concursos?resultado=nao-confirmado");
+    }
+
+    redirect("/admin/concursos?resultado=salvo");
   }
 
   const [
@@ -274,7 +288,9 @@ async function AdminConcursosContent({
     supabase.from("institutions").select("*"),
     supabase.from("boards").select("*"),
   ]);
-  const result = (await searchParams).resultado;
+  const params = await searchParams;
+  const result = params.resultado;
+  const errorCode = params.codigo;
   const referenceDataError = institutionsError || boardsError;
 
   function referenceSelect(
@@ -457,7 +473,18 @@ async function AdminConcursosContent({
         )}
         {result === "erro" && (
           <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">
-            Não foi possível salvar. Verifique os dados e as permissões.
+            Não foi possível salvar no banco de dados.
+            {errorCode ? ` Código: ${errorCode}.` : ""}
+          </p>
+        )}
+        {result === "nao-encontrado" && (
+          <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">
+            O concurso não foi encontrado para atualização. Nenhuma alteração foi confirmada.
+          </p>
+        )}
+        {result === "nao-confirmado" && (
+          <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">
+            O banco recebeu a solicitação, mas não confirmou a banca selecionada. O concurso não será marcado como salvo.
           </p>
         )}
         {result === "dados-invalidos" && (
