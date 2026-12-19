@@ -66,16 +66,6 @@ async function DisciplinasContent({
   const { data: subjects, error } = await supabase
     .from("subjects").select("id, name, description").order("name");
   const rows = (subjects ?? []) as Subject[];
-  const selectedId = params.editar && uuidPattern.test(params.editar) ? params.editar : "";
-  let selected: Subject | undefined;
-  if (selectedId) {
-    const { data: selectedSubject, error: selectedError } = await supabase
-      .from("subjects")
-      .select("id, name, description")
-      .eq("id", selectedId)
-      .maybeSingle();
-    if (!selectedError && selectedSubject) selected = selectedSubject as Subject;
-  }
   const messages: Record<string, string> = {
     salvo: "Disciplina salva com sucesso.",
     "dados-invalidos": "Informe um nome válido. A descrição pode ter até 2.000 caracteres.",
@@ -96,20 +86,37 @@ async function DisciplinasContent({
         <div><p className="font-bold uppercase tracking-widest text-amber-600">Administração</p><h1 className="mt-2 text-3xl font-extrabold text-blue-950">Disciplinas</h1><p className="mt-2 text-slate-600">Cadastre as matérias que serão usadas nas questões, materiais e mapas de estudo.</p></div>
         {params.resultado && messages[params.resultado] && <p role="status" className="rounded-xl bg-blue-50 p-4 text-sm text-blue-950">{messages[params.resultado]}</p>}
         {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">Não foi possível carregar as disciplinas.</p>}
-        <form action={saveSubject} className="space-y-4 rounded-2xl bg-white p-6 shadow-sm">
-          <h2 className="text-xl font-bold text-blue-950">{selected ? "Editar disciplina" : "Cadastrar disciplina"}</h2>
-          {selected && <input type="hidden" name="id" value={selected.id} />}
-          <label className="block text-sm font-medium text-slate-700">Nome da disciplina *
-            <input name="name" required maxLength={150} defaultValue={selected?.name ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Ex.: Direito Constitucional" />
-          </label>
-          <label className="block text-sm font-medium text-slate-700">Descrição
-            <textarea name="description" maxLength={2000} rows={3} defaultValue={selected?.description ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Descrição opcional da disciplina" />
-          </label>
-          <div className="flex flex-wrap gap-3"><button className="rounded-lg bg-blue-950 px-5 py-3 font-semibold text-white">{selected ? "Salvar alterações" : "Cadastrar disciplina"}</button>{selected && <Link href="/admin/disciplinas" className="rounded-lg border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700">Cancelar edição</Link>}</div>
-        </form>
+        <details className="rounded-2xl bg-white p-6 shadow-sm">
+          <summary className="cursor-pointer list-none text-xl font-bold text-blue-950">Cadastrar disciplina <span className="float-right text-sm font-semibold text-blue-700">+</span></summary>
+          <form action={saveSubject} className="mt-4 space-y-4">
+            <input type="hidden" name="id" value="" />
+            <label className="block text-sm font-medium text-slate-700">Nome da disciplina *
+              <input name="name" required maxLength={150} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Ex.: Direito Constitucional" />
+            </label>
+            <label className="block text-sm font-medium text-slate-700">Descrição
+              <textarea name="description" maxLength={2000} rows={3} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Descrição opcional da disciplina" />
+            </label>
+            <button className="rounded-lg bg-blue-950 px-5 py-3 font-semibold text-white">Cadastrar disciplina</button>
+          </form>
+        </details>
         <section className="space-y-4">
           <h2 className="text-xl font-bold text-blue-950">Disciplinas cadastradas ({rows.length})</h2>
-          {error ? <p className="rounded-xl bg-white p-5 text-slate-600">A lista não pôde ser carregada.</p> : rows.length ? <div className="space-y-3">{rows.map((subject) => <article key={subject.id} className="flex flex-wrap items-start justify-between gap-4 rounded-xl bg-white p-5 shadow-sm"><div><h3 className="font-bold text-blue-950">{subject.name}</h3>{subject.description && <p className="mt-1 text-sm text-slate-600">{subject.description}</p>}</div><a href={`/admin/disciplinas?editar=${subject.id}`} className="rounded-lg border border-blue-900 px-4 py-2 text-sm font-semibold text-blue-950">Editar</a></article>)}</div> : <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-600">Nenhuma disciplina cadastrada. Use o formulário acima para começar.</p>}
+          {error ? <p className="rounded-xl bg-white p-5 text-slate-600">A lista não pôde ser carregada.</p> : rows.length ? <div className="space-y-3">{rows.map((subject) => <details key={subject.id} className="rounded-xl bg-white p-5 shadow-sm">
+            <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3">
+              <span><span className="font-bold text-blue-950">{subject.name}</span>{subject.description && <span className="mt-1 block text-sm text-slate-600">{subject.description}</span>}</span>
+              <span className="rounded-lg border border-blue-900 px-4 py-2 text-sm font-semibold text-blue-950">Editar</span>
+            </summary>
+            <form action={saveSubject} className="mt-4 space-y-4 rounded-xl bg-slate-50 p-4">
+              <input type="hidden" name="id" value={subject.id} />
+              <label className="block text-sm font-medium text-slate-700">Nome da disciplina *
+                <input name="name" required maxLength={150} defaultValue={subject.name} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3" />
+              </label>
+              <label className="block text-sm font-medium text-slate-700">Descrição
+                <textarea name="description" maxLength={2000} rows={3} defaultValue={subject.description ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3" />
+              </label>
+              <button className="rounded-lg bg-blue-950 px-5 py-3 font-semibold text-white">Salvar alterações</button>
+            </form>
+          </details>)}</div> : <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-600">Nenhuma disciplina cadastrada. Use o formulário acima para começar.</p>}
         </section>
       </section>
     </main>
