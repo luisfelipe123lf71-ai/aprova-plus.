@@ -14,17 +14,29 @@ export default function AdminPage() {
 
 async function AdminContent() {
   await connection();
-
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
 
-  if (error || !data?.claims) {
-    redirect("/login");
-  }
+  if (error || !data?.claims) redirect("/login");
+  if (data.claims.app_metadata?.role !== "admin") redirect("/");
 
-  if (data.claims.app_metadata?.role !== "admin") {
-    redirect("/");
-  }
+  const cards = [
+    {
+      href: "/admin/concursos",
+      title: "Gerenciar Concursos",
+      description: "Cadastrar e atualizar concursos e editais.",
+    },
+    {
+      href: "/admin/instituicoes",
+      title: "Instituições",
+      description: "Cadastrar e atualizar órgãos e instituições.",
+    },
+    {
+      href: "/admin/bancas",
+      title: "Bancas",
+      description: "Cadastrar e atualizar bancas organizadoras.",
+    },
+  ];
 
   return (
     <main className="min-h-screen bg-slate-100">
@@ -33,9 +45,7 @@ async function AdminContent() {
           <p className="text-2xl font-extrabold">
             Aprova<span className="text-amber-400">+</span>
           </p>
-          <p className="mt-1 text-sm text-blue-200">
-            Painel administrativo
-          </p>
+          <p className="mt-1 text-sm text-blue-200">Painel administrativo</p>
         </div>
       </header>
 
@@ -51,17 +61,16 @@ async function AdminContent() {
         </p>
 
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          <Link
-            href="/admin/concursos"
-            className="block rounded-2xl bg-white p-6 shadow-sm transition hover:shadow-md"
-          >
-            <h2 className="text-lg font-bold text-blue-950">
-              Gerenciar Concursos
-            </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Cadastrar e atualizar concursos e editais.
-            </p>
-          </Link>
+          {cards.map((card) => (
+            <Link
+              key={card.href}
+              href={card.href}
+              className="block rounded-2xl bg-white p-6 shadow-sm transition hover:shadow-md"
+            >
+              <h2 className="text-lg font-bold text-blue-950">{card.title}</h2>
+              <p className="mt-2 text-sm text-slate-600">{card.description}</p>
+            </Link>
+          ))}
 
           <div className="rounded-2xl bg-white p-6 shadow-sm">
             <h2 className="text-lg font-bold text-blue-950">Questões</h2>
