@@ -138,7 +138,7 @@ export default function MaterialForm({ action, subjects, topics, selected }: Pro
       ) : (
         <div className="space-y-2">
           <label className="block text-sm font-semibold text-slate-700">Arquivo {selected?.storage_path ? "(opcional para manter o arquivo atual)" : "*"}
-            <input name="file" type="file" accept={kind === "video" ? "video/mp4,video/webm,video/quicktime" : "application/pdf,.pdf"} required={!selected?.storage_path} className="mt-1 block w-full rounded-lg border border-slate-300 p-3 text-sm" />
+            <input name="file" type="file" accept={kind === "video" ? "video/mp4,video/webm,video/quicktime" : "application/pdf,.pdf,application/octet-stream"} required={!selected?.storage_path} className="mt-1 block w-full rounded-lg border border-slate-300 p-3 text-sm" />
           </label>
           <p className="text-xs text-slate-500">{kind === "video" ? "Formatos aceitos: MP4, WebM e MOV." : "Formato aceito: PDF."} Tamanho máximo: 50 MB.</p>
           {selected?.storage_path && <p className="text-xs text-slate-600">Já existe um arquivo associado. Se não selecionar outro, ele será mantido.</p>}
