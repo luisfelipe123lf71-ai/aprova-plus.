@@ -19,7 +19,6 @@ type Material = {
 };
 
 const BUCKET = "aprova-materiais";
-const MAX_FILE_SIZE = 50 * 1024 * 1024;
 const bookPrefix = "Livro digital: ";
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -107,8 +106,7 @@ async function MateriaisContent({
     const submittedMethod = String(formData.get("delivery_method") ?? "");
     const method = submittedMethod || (kind === "pdf" ? "file" : kind === "article" || kind === "external_link" ? "link" : "");
     const url = String(formData.get("url") ?? "").trim();
-    const fileEntry = formData.get("file");
-    const file = fileEntry instanceof File && fileEntry.size > 0 ? fileEntry : null;
+    const uploadedPath = String(formData.get("uploaded_path") ?? "").trim();
 
     const validKinds = ["article", "pdf", "book", "video", "external_link"];
     if (
@@ -119,7 +117,8 @@ async function MateriaisContent({
       description.length > 5000 ||
       (subjectId && !uuidPattern.test(subjectId)) ||
       (topicId && !uuidPattern.test(topicId)) ||
-      (topicId && !subjectId)
+      (topicId && !subjectId) ||
+      (uploadedPath && (!uploadedPath.startsWith("materials/") || uploadedPath.length > 300))
     ) redirect("/admin/materiais?resultado=dados-invalidos");
 
     const linkOnly = kind === "article" || kind === "external_link";
@@ -139,13 +138,6 @@ async function MateriaisContent({
     }
 
     const materialType = kind === "book" ? "pdf" : kind;
-    if (file) {
-      const allowed = materialType === "pdf"
-        ? file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")
-        : ["video/mp4", "video/webm", "video/quicktime"].includes(file.type);
-      if (!allowed || file.size > MAX_FILE_SIZE) redirect("/admin/materiais?resultado=arquivo-invalido");
-    }
-
     let oldStoragePath: string | null = null;
     if (id) {
       const { data: existing, error: existingError } = await client.from("materials")
@@ -154,22 +146,22 @@ async function MateriaisContent({
       oldStoragePath = existing.storage_path;
     }
 
-    if (method === "file" && !file && !oldStoragePath) {
+    if (method === "file" && !uploadedPath && !oldStoragePath) {
       redirect("/admin/materiais?resultado=arquivo-obrigatorio");
     }
-
-    let newStoragePath = method === "file" ? oldStoragePath : null;
-    let uploadedPath: string | null = null;
-    if (file) {
-      const safeName = file.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120) || "arquivo";
-      uploadedPath = `materials/${crypto.randomUUID()}/${safeName}`;
-      const { error: uploadError } = await client.storage.from(BUCKET).upload(uploadedPath, file, {
-        contentType: file.type || (materialType === "pdf" ? "application/pdf" : "video/mp4"),
-        upsert: false,
-      });
-      if (uploadError) redirect("/admin/materiais?resultado=erro-upload");
-      newStoragePath = uploadedPath;
+    if (method !== "file" && uploadedPath) {
+      redirect("/admin/materiais?resultado=dados-invalidos");
     }
+
+    if (uploadedPath) {
+      const { data: verifiedFile, error: verifyError } = await client.storage
+        .from(BUCKET).createSignedUrl(uploadedPath, 60);
+      if (verifyError || !verifiedFile?.signedUrl) {
+        redirect("/admin/materiais?resultado=erro-upload");
+      }
+    }
+
+    const newStoragePath = method === "file" ? uploadedPath || oldStoragePath : null;
 
     const title = kind === "book"
       ? bookPrefix + submittedTitle.replace(/^Livro digital:\\s*/i, "")

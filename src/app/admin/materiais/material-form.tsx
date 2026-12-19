@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition, type FormEvent } from "react";
+import { createClient } from "@/lib/supabase/client";
 
 type Subject = { id: string; name: string };
 type Topic = { id: string; subject_id: string; name: string };
@@ -24,12 +25,17 @@ type Props = {
   selected: SelectedMaterial | null;
 };
 
+const BUCKET = "aprova-materiais";
+const MAX_FILE_SIZE = 50 * 1024 * 1024;
+
 export default function MaterialForm({ action, subjects, topics, selected }: Props) {
   const [kind, setKind] = useState<SelectedMaterial["material_kind"]>(selected?.material_kind ?? "pdf");
   const [method, setMethod] = useState<"link" | "file">(
     selected?.storage_path ? "file" : kind === "pdf" ? "file" : "link",
   );
   const [subjectId, setSubjectId] = useState(selected?.subject_id ?? "");
+  const [status, setStatus] = useState("");
+  const [isPending, startTransition] = useTransition();
 
   const fileAllowed = kind === "pdf" || kind === "book" || kind === "video";
   const linkAllowed = kind === "book" || kind === "video" || kind === "article" || kind === "external_link";
@@ -41,8 +47,55 @@ export default function MaterialForm({ action, subjects, topics, selected }: Pro
     else if (value === "article" || value === "external_link") setMethod("link");
   }
 
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isPending) return;
+    setStatus("Preparando cadastro...");
+
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const fileEntry = formData.get("file");
+    const file = fileEntry instanceof File && fileEntry.size > 0 ? fileEntry : null;
+
+    if (effectiveMethod === "file" && file) {
+      const isVideo = kind === "video";
+      const allowed = isVideo
+        ? ["video/mp4", "video/webm", "video/quicktime"].includes(file.type) ||
+          /\.(mp4|webm|mov)$/i.test(file.name)
+        : file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+
+      if (!allowed || file.size > MAX_FILE_SIZE) {
+        setStatus("Arquivo inválido. Envie PDF ou vídeo MP4, WebM ou MOV de até 50 MB.");
+        return;
+      }
+
+      const safeName = file.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120) || "arquivo";
+      const uploadedPath = `materials/${crypto.randomUUID()}/${safeName}`;
+      setStatus("Enviando arquivo...");
+
+      const supabase = createClient();
+      const { error } = await supabase.storage.from(BUCKET).upload(uploadedPath, file, {
+        contentType: file.type || (isVideo ? "video/mp4" : "application/pdf"),
+        upsert: false,
+      });
+
+      if (error) {
+        setStatus(`Não foi possível enviar o arquivo: ${error.message}`);
+        return;
+      }
+
+      formData.set("uploaded_path", uploadedPath);
+    }
+
+    formData.delete("file");
+    setStatus("Salvando material...");
+    startTransition(async () => {
+      await action(formData);
+    });
+  }
+
   return (
-    <form action={action} encType="multipart/form-data" className="space-y-5 rounded-2xl bg-white p-6 shadow-sm">
+    <form onSubmit={handleSubmit} encType="multipart/form-data" className="space-y-5 rounded-2xl bg-white p-6 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-bold text-blue-950">{selected ? "Editar material" : "Cadastrar material"}</h2>
         {selected && <a href="/admin/materiais" className="text-sm font-semibold text-blue-800 underline">Cancelar edição</a>}
@@ -85,7 +138,7 @@ export default function MaterialForm({ action, subjects, topics, selected }: Pro
       ) : (
         <div className="space-y-2">
           <label className="block text-sm font-semibold text-slate-700">Arquivo {selected?.storage_path ? "(opcional para manter o arquivo atual)" : "*"}
-            <input name="file" type="file" accept={kind === "video" ? "video/mp4,video/webm,video/quicktime" : "application/pdf,.pdf"} required={!selected?.storage_path} className="mt-1 block w-full rounded-lg border border-slate-300 p-3 text-sm" />
+            <input name="file" type="file" accept={kind === "video" ? "video/mp4,video/webm,video/quicktime" : "application/pdf,.pdf,application/octet-stream"} required={!selected?.storage_path} className="mt-1 block w-full rounded-lg border border-slate-300 p-3 text-sm" />
           </label>
           <p className="text-xs text-slate-500">{kind === "video" ? "Formatos aceitos: MP4, WebM e MOV." : "Formato aceito: PDF."} Tamanho máximo: 50 MB.</p>
           {selected?.storage_path && <p className="text-xs text-slate-600">Já existe um arquivo associado. Se não selecionar outro, ele será mantido.</p>}
@@ -109,14 +162,15 @@ export default function MaterialForm({ action, subjects, topics, selected }: Pro
       <p className="text-xs text-slate-500">O tópico selecionado deve pertencer à disciplina escolhida. Envie somente arquivos de domínio público, licenciados ou cuja distribuição esteja autorizada.</p>
 
       <label className="block text-sm font-semibold text-slate-700">Disponibilidade
-        <select name="is_published" defaultValue={selected?.is_published ? "true" : "false"} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
+        <select name="is_published" defaultValue={selected?.is_published ? "true" : "false"} className="mt-1 w-full rounded-lg border border-slate-300 p-3">
           <option value="false">Salvar como rascunho</option>
           <option value="true">Publicar para os alunos</option>
         </select>
       </label>
 
-      <button className="rounded-lg bg-blue-950 px-6 py-3 font-bold text-white hover:bg-blue-900">
-        {selected ? "Salvar alterações" : "Cadastrar material"}
+      {status && <p role="status" aria-live="polite" className="text-sm text-slate-700">{status}</p>}
+      <button disabled={isPending} className="rounded-lg bg-blue-950 px-6 py-3 font-bold text-white hover:bg-blue-900 disabled:cursor-not-allowed disabled:opacity-60">
+        {isPending ? "Salvando..." : selected ? "Salvar alterações" : "Cadastrar material"}
       </button>
     </form>
   );
