@@ -17,7 +17,7 @@ async function getStudent() {
 }
 
 async function ownedPlan(supabase: Awaited<ReturnType<typeof createClient>>, planId: string, userId: string) {
-  return supabase.from("study_plans").select("id").eq("id", planId).eq("user_id", userId).maybeSingle();
+  return supabase.from("study_plans").select("id, exam_id").eq("id", planId).eq("user_id", userId).maybeSingle();
 }
 
 export async function saveStudyPlan(formData: FormData) {
@@ -68,11 +68,17 @@ export async function saveStudySession(formData: FormData) {
   const topicId = String(formData.get("topic_id") ?? "").trim();
   const plannedFor = String(formData.get("planned_for") ?? "").trim();
   const notes = String(formData.get("notes") ?? "").trim();
+  const activityType = String(formData.get("activity_type") ?? "general");
+  const status = String(formData.get("status") ?? "pending");
+  const questionCountRaw = String(formData.get("question_count") ?? "").trim();
 
   if (!uuidPattern.test(planId) || (sessionId && !uuidPattern.test(sessionId)) ||
       (subjectId && !uuidPattern.test(subjectId)) || (topicId && !uuidPattern.test(topicId)) ||
       !dateTimePattern.test(plannedFor) || Number.isNaN(Date.parse(`${plannedFor}:00-04:00`)) ||
-      notes.length > 2000) redirect(`/aluno/plano-de-estudos/${planId}?resultado=dados-invalidos`);
+      notes.length > 2000 ||
+      !["general", "reading", "questions", "mock_exam", "past_exam", "mixed"].includes(activityType) ||
+      !["pending", "in_progress", "completed", "cancelled"].includes(status) ||
+      (questionCountRaw && (!/^\d+$/.test(questionCountRaw) || Number(questionCountRaw) < 1 || Number(questionCountRaw) > 500))) redirect(`/aluno/plano-de-estudos/${planId}?resultado=dados-invalidos`);
 
   const { data: plan, error: planError } = await ownedPlan(supabase, planId, userId);
   if (planError || !plan) redirect("/aluno#planos");
@@ -89,6 +95,11 @@ export async function saveStudySession(formData: FormData) {
 
   const values = {
     study_plan_id: planId,
+    activity_type: activityType,
+    status,
+    question_count: questionCountRaw ? Number(questionCountRaw) : null,
+    ...(status === "completed" ? { completed_at: new Date().toISOString() } : {}),
+    ...(status === "in_progress" ? { started_at: new Date().toISOString(), completed_at: null } : {}),
     subject_id: subjectId || null,
     topic_id: topicId || null,
     planned_for: new Date(`${plannedFor}:00-04:00`).toISOString(),
