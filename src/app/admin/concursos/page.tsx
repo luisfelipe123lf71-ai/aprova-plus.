@@ -295,9 +295,9 @@ async function AdminConcursosContent({
 
     const { data: deleted, error: deleteError } = await client
       .from("exams").delete().eq("id", id).select("id").maybeSingle();
-    if (deleteError) adminRedirect("/admin/concursos?resultado=erro-excluir");
-    if (!deleted) adminRedirect("/admin/concursos?resultado=nao-encontrado");
-    adminRedirect("/admin/concursos?resultado=excluido");
+    if (deleteError) adminRedirect(`/admin/concursos?resultado=erro-excluir&concurso=${encodeURIComponent(id)}`);
+    if (!deleted) adminRedirect(`/admin/concursos?resultado=nao-encontrado&concurso=${encodeURIComponent(id)}`);
+    adminRedirect(`/admin/concursos?resultado=excluido&concurso=${encodeURIComponent(id)}`);
   }
 
   const [
