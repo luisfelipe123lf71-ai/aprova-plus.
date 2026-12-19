@@ -98,8 +98,6 @@ export async function saveStudySession(formData: FormData) {
     activity_type: activityType,
     status,
     question_count: questionCountRaw ? Number(questionCountRaw) : null,
-    ...(status === "completed" ? { completed_at: new Date().toISOString() } : {}),
-    ...(status === "in_progress" ? { started_at: new Date().toISOString(), completed_at: null } : {}),
     subject_id: subjectId || null,
     topic_id: topicId || null,
     planned_for: new Date(`${plannedFor}:00-04:00`).toISOString(),
@@ -108,13 +106,27 @@ export async function saveStudySession(formData: FormData) {
 
   if (sessionId) {
     const { data: existing, error: existingError } = await supabase.from("study_sessions")
-      .select("id").eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).maybeSingle();
+      .select("id, started_at").eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).maybeSingle();
     if (existingError || !existing) redirect(`/aluno/plano-de-estudos/${planId}?resultado=erro`);
-    const { error } = await supabase.from("study_sessions").update(values)
+
+    const now = new Date().toISOString();
+    const timestamps = status === "completed"
+      ? { started_at: existing.started_at ?? now, completed_at: now }
+      : status === "in_progress"
+        ? { started_at: existing.started_at ?? now, completed_at: null }
+        : { started_at: null, completed_at: null };
+
+    const { error } = await supabase.from("study_sessions").update({ ...values, ...timestamps })
       .eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId);
     if (error) redirect(`/aluno/plano-de-estudos/${planId}?resultado=erro`);
   } else {
-    const { error } = await supabase.from("study_sessions").insert({ ...values, user_id: userId });
+    const now = new Date().toISOString();
+    const timestamps = status === "completed"
+      ? { started_at: now, completed_at: now }
+      : status === "in_progress"
+        ? { started_at: now, completed_at: null }
+        : { started_at: null, completed_at: null };
+    const { error } = await supabase.from("study_sessions").insert({ ...values, ...timestamps, user_id: userId });
     if (error) redirect(`/aluno/plano-de-estudos/${planId}?resultado=erro`);
   }
 
