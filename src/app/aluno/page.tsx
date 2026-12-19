@@ -172,17 +172,28 @@ async function AlunoContent() {
               {activities.map((activity, index) => {
                 const subject = getJoinedRecord(activity.subject);
                 const subjectTitle = getStringField(subject, "name") ?? getStringField(subject, "title");
-                return (
-                  <Link key={String(activity.id ?? String(activity.planned_for) + "-" + String(activity.subject_id ?? index))} href={activity.study_plan_id ? "/aluno/plano-de-estudos/" + activity.study_plan_id + "#sessao-" + activity.id : "#planos"} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-blue-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                const cardClassName = "flex min-w-0 flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5";
+                const cardContent = (
+                  <>
                     <div className="flex min-w-0 items-start gap-3">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700" aria-hidden="true">▣</span>
                       <div className="min-w-0">
                         <p className="break-words font-bold text-blue-950">{subjectTitle ?? "Atividade de estudo"}</p>
-                        <p className="mt-1 text-xs text-slate-500">{getStringField(getJoinedRecord(activity.plan), "title") ?? "Plano de estudo"} · {({ general: "Estudo geral", reading: "Leitura", questions: "Questões", mock_exam: "Simulado", past_exam: "Prova anterior", mixed: "Atividade mista" } as Record<string, string>)[String(activity.activity_type ?? "general")] ?? "Estudo geral"}</p>
+                        <p className="mt-1 text-xs text-slate-500">{getStringField(getJoinedRecord(activity.plan), "title") ?? "Atividade sem plano associado"} · {({ general: "Estudo geral", reading: "Leitura", questions: "Questões", mock_exam: "Simulado", past_exam: "Prova anterior", mixed: "Atividade mista" } as Record<string, string>)[String(activity.activity_type ?? "general")] ?? "Estudo geral"}</p>
                       </div>
                     </div>
                     <p className="shrink-0 text-sm font-semibold text-slate-600 sm:text-right">{formatDate(activity.planned_for, true)}</p>
+                  </>
+                );
+                const activityKey = String(activity.id ?? String(activity.planned_for) + "-" + String(activity.subject_id ?? index));
+                return activity.study_plan_id ? (
+                  <Link key={activityKey} href={"/aluno/plano-de-estudos/" + activity.study_plan_id + "#sessao-" + activity.id} className={cardClassName + " transition hover:border-blue-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500"} aria-label={`Abrir atividade ${subjectTitle ?? "de estudo"}`}>
+                    {cardContent}
                   </Link>
+                ) : (
+                  <article key={activityKey} className={cardClassName} aria-label="Atividade sem plano associado">
+                    {cardContent}
+                  </article>
                 );
               })}
             </div>
