@@ -193,7 +193,6 @@ async function AlunoDesempenhoContent() {
   let studyMinutes = 0;
   let completedSessions = 0;
   let sessionsError: string | null = null;
-  const sessionDateKeys: string[] = [];
   const sessionMinutesByDate = new Map<string, number>();
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const { data, error } = await supabase.from("study_sessions")
@@ -205,7 +204,6 @@ async function AlunoDesempenhoContent() {
     completedSessions += rows.length;
     for (const session of rows) {
       const dateKey = localDateKey(session.completed_at);
-      sessionDateKeys.push(dateKey);
       const minutes = typeof session.duration_minutes === "number" && Number.isFinite(session.duration_minutes) && session.duration_minutes >= 0
         ? session.duration_minutes : 0;
       studyMinutes += minutes;
