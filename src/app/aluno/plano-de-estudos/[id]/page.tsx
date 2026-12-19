@@ -5,6 +5,7 @@ import Link from "next/link";
 import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
 import { createClient } from "@/lib/supabase/server";
 import SubjectTopicFields from "./subject-topic-fields";
+import SessionContentManager from "./session-content-manager";
 import {
   deleteStudySession,
   saveStudyPlan,
@@ -81,10 +82,31 @@ async function PlanoEstudosContent({
 
   if (planError || !plan) redirect("/aluno?plano=nao-encontrado#planos");
 
+  const sessionIds = (sessions ?? []).map((session) => session.id);
+  const [
+    { data: availableMaterials, error: materialsError },
+    { data: availableQuestions, error: questionsError },
+    { data: linkedMaterials, error: linkedMaterialsError },
+    { data: linkedQuestions, error: linkedQuestionsError },
+  ] = await Promise.all([
+    supabase.from("materials").select("id, title, material_type, subject_id, topic_id").eq("is_published", true).order("title").limit(300),
+    supabase.from("questions").select("id, statement, subject_id, topic_id, exam_id").eq("is_published", true).order("created_at", { ascending: false }).limit(500),
+    supabase.from("study_session_materials").select("study_session_id, material_id, material:materials(title, material_type)").in("study_session_id", sessionIds),
+    supabase.from("study_session_questions").select("study_session_id, question_id, question:questions(statement)").in("study_session_id", sessionIds),
+  ]);
+
+  const { data: pastExamQuestionRows, error: pastExamQuestionsError } = plan.exam_id
+    ? await supabase.from("past_exam_questions").select("question_id, past_exam:past_exams!inner(exam_id, is_published)").eq("past_exam.exam_id", plan.exam_id).eq("past_exam.is_published", true)
+    : { data: [], error: null };
+  const pastExamQuestionIds = new Set((pastExamQuestionRows ?? []).map((item) => item.question_id));
+  const contentLoadError = materialsError || questionsError || linkedMaterialsError || linkedQuestionsError || pastExamQuestionsError;
+
   const messages: Record<string, string> = {
     "plano-salvo": "Dados do plano atualizados.",
     "sessao-salva": "Sessão de estudo salva.",
     "sessao-excluida": "Sessão excluída.",
+    "conteudo-salvo": "Conteúdo vinculado à atividade.",
+    "conteudo-removido": "Vínculo removido. O conteúdo original foi preservado.",
     "dados-invalidos": "Confira os dados informados e tente novamente.",
     erro: "Não foi possível concluir a operação. Tente novamente.",
   };
@@ -103,6 +125,7 @@ async function PlanoEstudosContent({
           <h1 className="mt-2 text-3xl font-extrabold text-blue-950">Gerenciar plano de estudos</h1>
           <p className="mt-2 text-slate-600">Edite as informações do plano e organize suas sessões de estudo.</p>
         </div>
+        {contentLoadError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">Não foi possível carregar os materiais e questões. Atualize a página ou tente novamente mais tarde.</p>}
         {query.resultado && messages[query.resultado] && (
           <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">{messages[query.resultado]}</p>
         )}
@@ -219,6 +242,24 @@ async function PlanoEstudosContent({
                         <button className="rounded-lg bg-blue-950 px-5 py-3 font-semibold text-white">Salvar sessão</button>
                       </div>
                     </form>
+                    {!contentLoadError && (
+                      <SessionContentManager
+                        planId={plan.id}
+                        sessionId={session.id}
+                        activityType={session.activity_type ?? "general"}
+                        materials={(availableMaterials ?? []).filter((item) =>
+                          (!session.subject_id || !item.subject_id || item.subject_id === session.subject_id) &&
+                          (!session.topic_id || !item.topic_id || item.topic_id === session.topic_id),
+                        ).map((item) => ({ id: item.id, title: item.title, material_type: item.material_type }))}
+                        questions={(availableQuestions ?? []).filter((item) =>
+                          (!session.subject_id || !item.subject_id || item.subject_id === session.subject_id) &&
+                          (!session.topic_id || !item.topic_id || item.topic_id === session.topic_id) &&
+                          (session.activity_type === "past_exam" ? pastExamQuestionIds.has(item.id) : !plan.exam_id || !item.exam_id || item.exam_id === plan.exam_id),
+                        ).map((item) => ({ id: item.id, statement: item.statement }))}
+                        linkedMaterials={(linkedMaterials ?? []).filter((item) => item.study_session_id === session.id)}
+                        linkedQuestions={(linkedQuestions ?? []).filter((item) => item.study_session_id === session.id)}
+                      />
+                    )}
                     <form action={deleteStudySession} className="mt-3 flex justify-end">
                       <input type="hidden" name="plan_id" value={plan.id} />
                       <input type="hidden" name="session_id" value={session.id} />
