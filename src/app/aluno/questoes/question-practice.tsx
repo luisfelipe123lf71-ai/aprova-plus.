@@ -133,9 +133,11 @@ function QuestionCard({ question }: { question: PracticeQuestion }) {
 export default function QuestionPractice({
   questions,
   subjects,
+  showFilters = true,
 }: {
   questions: PracticeQuestion[];
   subjects: Subject[];
+  showFilters?: boolean;
 }) {
   const [subjectId, setSubjectId] = useState("all");
   const [search, setSearch] = useState("");
@@ -155,7 +157,7 @@ export default function QuestionPractice({
 
   return (
     <div className="mt-8">
-      <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
+      {showFilters && <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
         <label className="text-sm font-semibold text-slate-700">
           Disciplina
           <select value={subjectId} onChange={(event) => setSubjectId(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
@@ -167,7 +169,7 @@ export default function QuestionPractice({
           Buscar questão
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Digite uma palavra do enunciado" className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
         </label>
-      </div>
+      </div>}
 
       <p className="mt-5 text-sm text-slate-600" aria-live="polite">
         {filteredQuestions.length} {filteredQuestions.length === 1 ? "questão disponível" : "questões disponíveis"}
