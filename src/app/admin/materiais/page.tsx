@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import MaterialForm from "./material-form";
 
 type Row = { id: string; [key: string]: unknown };
 type Material = {
@@ -13,15 +14,17 @@ type Material = {
   material_type: "article" | "pdf" | "video" | "external_link";
   description: string | null;
   url: string | null;
+  storage_path: string | null;
   is_published: boolean;
 };
 
-const uuidPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const BUCKET = "aprova-materiais";
+const MAX_FILE_SIZE = 50 * 1024 * 1024;
 const bookPrefix = "Livro digital: ";
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function validHttpsUrl(value: string): boolean {
-  if (!value) return true;
+  if (!value) return false;
   try {
     const url = new URL(value);
     return url.protocol === "https:" && !!url.hostname && !url.username && !url.password;
@@ -33,6 +36,22 @@ function validHttpsUrl(value: string): boolean {
 function valueOf(row: Row | null | undefined, key: string): string {
   const value = row?.[key];
   return typeof value === "string" ? value : "";
+}
+
+function kindOf(material: Material): "pdf" | "book" | "article" | "video" | "external_link" {
+  if (material.material_type === "pdf" && material.title.startsWith(bookPrefix)) return "book";
+  return material.material_type;
+}
+
+function displayTitle(material: Material): string {
+  return material.title.startsWith(bookPrefix) ? material.title.slice(bookPrefix.length) : material.title;
+}
+
+function typeLabel(material: Material): string {
+  if (material.material_type === "pdf") return material.title.startsWith(bookPrefix) ? "Livro digital" : "PDF";
+  if (material.material_type === "article") return "Artigo";
+  if (material.material_type === "video") return "Vídeo";
+  return "Link externo";
 }
 
 export default function AdminMateriaisPage({
@@ -64,9 +83,8 @@ async function MateriaisContent({
     { data: subjects, error: subjectsError },
     { data: topics, error: topicsError },
   ] = await Promise.all([
-    supabase
-      .from("materials")
-      .select("id, subject_id, topic_id, title, material_type, description, url, is_published")
+    supabase.from("materials")
+      .select("id, subject_id, topic_id, title, material_type, description, url, storage_path, is_published")
       .order("created_at", { ascending: false }),
     supabase.from("subjects").select("id, name").order("name"),
     supabase.from("topics").select("id, subject_id, name").order("name"),
@@ -83,10 +101,14 @@ async function MateriaisContent({
     const submittedTitle = String(formData.get("title") ?? "").trim();
     const kind = String(formData.get("material_kind") ?? "");
     const description = String(formData.get("description") ?? "").trim();
-    const url = String(formData.get("url") ?? "").trim();
     const subjectId = String(formData.get("subject_id") ?? "").trim();
     const topicId = String(formData.get("topic_id") ?? "").trim();
     const isPublished = String(formData.get("is_published") ?? "false") === "true";
+    const submittedMethod = String(formData.get("delivery_method") ?? "");
+    const method = submittedMethod || (kind === "pdf" ? "file" : kind === "article" || kind === "external_link" ? "link" : "");
+    const url = String(formData.get("url") ?? "").trim();
+    const fileEntry = formData.get("file");
+    const file = fileEntry instanceof File && fileEntry.size > 0 ? fileEntry : null;
 
     const validKinds = ["article", "pdf", "book", "video", "external_link"];
     if (
@@ -95,51 +117,92 @@ async function MateriaisContent({
       submittedTitle.length > 200 ||
       !validKinds.includes(kind) ||
       description.length > 5000 ||
-      !validHttpsUrl(url) ||
       (subjectId && !uuidPattern.test(subjectId)) ||
       (topicId && !uuidPattern.test(topicId)) ||
       (topicId && !subjectId)
     ) redirect("/admin/materiais?resultado=dados-invalidos");
 
+    const linkOnly = kind === "article" || kind === "external_link";
+    const fileOnly = kind === "pdf";
+    if (
+      (linkOnly && method !== "link") ||
+      (fileOnly && method !== "file") ||
+      (!linkOnly && !fileOnly && method !== "link" && method !== "file") ||
+      (method === "link" && !validHttpsUrl(url)) ||
+      (method === "file" && !!url)
+    ) redirect("/admin/materiais?resultado=dados-invalidos");
+
     if (topicId) {
-      const { data: topic, error: topicError } = await client
-        .from("topics")
-        .select("id")
-        .eq("id", topicId)
-        .eq("subject_id", subjectId)
-        .maybeSingle();
+      const { data: topic, error: topicError } = await client.from("topics")
+        .select("id").eq("id", topicId).eq("subject_id", subjectId).maybeSingle();
       if (topicError || !topic) redirect("/admin/materiais?resultado=topico-invalido");
+    }
+
+    const materialType = kind === "book" ? "pdf" : kind;
+    if (file) {
+      const allowed = materialType === "pdf"
+        ? file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")
+        : ["video/mp4", "video/webm", "video/quicktime"].includes(file.type);
+      if (!allowed || file.size > MAX_FILE_SIZE) redirect("/admin/materiais?resultado=arquivo-invalido");
+    }
+
+    let oldStoragePath: string | null = null;
+    if (id) {
+      const { data: existing, error: existingError } = await client.from("materials")
+        .select("storage_path").eq("id", id).maybeSingle();
+      if (existingError || !existing) redirect("/admin/materiais?resultado=nao-encontrado");
+      oldStoragePath = existing.storage_path;
+    }
+
+    if (method === "file" && !file && !oldStoragePath) {
+      redirect("/admin/materiais?resultado=arquivo-obrigatorio");
+    }
+
+    let newStoragePath = method === "file" ? oldStoragePath : null;
+    let uploadedPath: string | null = null;
+    if (file) {
+      const safeName = file.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120) || "arquivo";
+      uploadedPath = `materials/${crypto.randomUUID()}/${safeName}`;
+      const { error: uploadError } = await client.storage.from(BUCKET).upload(uploadedPath, file, {
+        contentType: file.type || (materialType === "pdf" ? "application/pdf" : "video/mp4"),
+        upsert: false,
+      });
+      if (uploadError) redirect("/admin/materiais?resultado=erro-upload");
+      newStoragePath = uploadedPath;
     }
 
     const title = kind === "book"
       ? bookPrefix + submittedTitle.replace(/^Livro digital:\\s*/i, "")
       : submittedTitle.replace(/^Livro digital:\\s*/i, "");
-    const materialType = kind === "book" ? "pdf" : kind;
-
     const values = {
       title,
       material_type: materialType,
       description: description || null,
-      url: url || null,
+      url: method === "link" ? url : null,
+      storage_path: newStoragePath,
       subject_id: subjectId || null,
       topic_id: topicId || null,
       is_published: isPublished,
     };
 
     if (id) {
-      const { data: updated, error: updateError } = await client
-        .from("materials")
-        .update(values)
-        .eq("id", id)
-        .select("id")
-        .maybeSingle();
-      if (updateError) redirect("/admin/materiais?resultado=erro");
-      if (!updated) redirect("/admin/materiais?resultado=nao-encontrado");
+      const { data: updated, error: updateError } = await client.from("materials")
+        .update(values).eq("id", id).select("id").maybeSingle();
+      if (updateError || !updated) {
+        if (uploadedPath) await client.storage.from(BUCKET).remove([uploadedPath]);
+        redirect("/admin/materiais?resultado=erro");
+      }
     } else {
       const { error: insertError } = await client.from("materials").insert(values);
-      if (insertError) redirect("/admin/materiais?resultado=erro");
+      if (insertError) {
+        if (uploadedPath) await client.storage.from(BUCKET).remove([uploadedPath]);
+        redirect("/admin/materiais?resultado=erro");
+      }
     }
 
+    if (oldStoragePath && oldStoragePath !== newStoragePath) {
+      await client.storage.from(BUCKET).remove([oldStoragePath]);
+    }
     redirect("/admin/materiais?resultado=salvo");
   }
 
@@ -151,63 +214,49 @@ async function MateriaisContent({
     if (claimsData.claims.app_metadata?.role !== "admin") redirect("/");
     const id = String(formData.get("id") ?? "").trim();
     if (!uuidPattern.test(id)) redirect("/admin/materiais?resultado=dados-invalidos");
+    const { data: existing, error: readError } = await client.from("materials")
+      .select("storage_path").eq("id", id).maybeSingle();
+    if (readError || !existing) redirect("/admin/materiais?resultado=nao-encontrado");
     const { error } = await client.from("materials").delete().eq("id", id);
     if (error) redirect("/admin/materiais?resultado=erro-excluir");
+    if (existing.storage_path) await client.storage.from(BUCKET).remove([existing.storage_path]);
     redirect("/admin/materiais?resultado=excluido");
   }
 
+  const materialRows = (materials ?? []) as Material[];
   const selectedId = params.editar && uuidPattern.test(params.editar) ? params.editar : "";
-  const selected = ((materials ?? []) as Material[]).find((item) => item.id === selectedId);
-  const selectedIsBook = selected?.material_type === "pdf" && selected.title.startsWith(bookPrefix);
-  const selectedTitle = selectedIsBook ? selected!.title.slice(bookPrefix.length) : selected?.title ?? "";
+  const selectedMaterial = materialRows.find((item) => item.id === selectedId);
+  const selected = selectedMaterial ? {
+    id: selectedMaterial.id,
+    title: displayTitle(selectedMaterial),
+    description: selectedMaterial.description,
+    material_kind: kindOf(selectedMaterial),
+    url: selectedMaterial.url,
+    storage_path: selectedMaterial.storage_path,
+    subject_id: selectedMaterial.subject_id,
+    topic_id: selectedMaterial.topic_id,
+    is_published: selectedMaterial.is_published,
+  } : null;
+
+  const signedMaterials = await Promise.all(materialRows.map(async (material) => {
+    if (!material.storage_path) return { material, fileUrl: null as string | null };
+    const { data } = await supabase.storage.from(BUCKET).createSignedUrl(material.storage_path, 60 * 60);
+    return { material, fileUrl: data?.signedUrl ?? null };
+  }));
 
   const messages: Record<string, string> = {
     salvo: "Material salvo com sucesso.",
     excluido: "Material excluído.",
-    "dados-invalidos": "Confira os campos. O título é obrigatório e os links devem usar HTTPS.",
+    "dados-invalidos": "Confira os campos. O link deve usar HTTPS e a forma de envio precisa corresponder ao tipo.",
     "topico-invalido": "O tópico selecionado não pertence à disciplina escolhida.",
     "nao-encontrado": "O material que você tentou editar não foi encontrado.",
+    "arquivo-invalido": "Arquivo inválido. Envie PDF ou vídeo MP4, WebM ou MOV de até 50 MB.",
+    "arquivo-obrigatorio": "Selecione um arquivo para cadastrar este material.",
+    "erro-upload": "Não foi possível enviar o arquivo. Verifique o formato e o tamanho.",
     erro: "Não foi possível salvar o material.",
     "erro-excluir": "Não foi possível excluir o material.",
   };
   const message = params.resultado ? messages[params.resultado] : undefined;
-
-  function selectOptions(
-    name: "subject_id" | "topic_id",
-    label: string,
-    rows: Row[],
-    selectedValue: string,
-  ) {
-    return (
-      <label className="block text-sm font-semibold text-slate-700">
-        {label}
-        <select name={name} defaultValue={selectedValue} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
-          <option value="">Não informado</option>
-          {rows.map((row) => (
-            <option key={row.id} value={row.id}>
-              {valueOf(row, "name")}
-            </option>
-          ))}
-        </select>
-      </label>
-    );
-  }
-
-  function materialKind(material: Material): string {
-    if (material.material_type === "pdf" && material.title.startsWith(bookPrefix)) return "book";
-    return material.material_type;
-  }
-
-  function displayTitle(material: Material): string {
-    return material.title.startsWith(bookPrefix) ? material.title.slice(bookPrefix.length) : material.title;
-  }
-
-  function typeLabel(material: Material): string {
-    if (material.material_type === "pdf") return material.title.startsWith(bookPrefix) ? "Livro digital (PDF)" : "PDF";
-    if (material.material_type === "article") return "Artigo";
-    if (material.material_type === "video") return "Vídeo";
-    return "Link externo";
-  }
 
   return (
     <main className="min-h-screen bg-slate-100">
@@ -232,76 +281,34 @@ async function MateriaisContent({
         {materialsError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">Não foi possível carregar os materiais.</p>}
         {(subjectsError || topicsError) && <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Não foi possível carregar todas as disciplinas e tópicos.</p>}
 
-        <form action={saveMaterial} className="space-y-5 rounded-2xl bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-bold text-blue-950">{selected ? "Editar material" : "Cadastrar material"}</h2>
-            {selected && <Link href="/admin/materiais" className="text-sm font-semibold text-blue-800 underline">Cancelar edição</Link>}
-          </div>
-          {selected && <input type="hidden" name="id" value={selected.id} />}
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <label className="block text-sm font-semibold text-slate-700">Tipo de material *
-              <select name="material_kind" required defaultValue={selected ? materialKind(selected) : "pdf"} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
-                <option value="pdf">PDF</option>
-                <option value="book">Livro digital (PDF)</option>
-                <option value="article">Artigo</option>
-                <option value="video">Vídeo</option>
-                <option value="external_link">Link externo</option>
-              </select>
-            </label>
-            <label className="block text-sm font-semibold text-slate-700">Título *
-              <input name="title" required maxLength={200} defaultValue={selectedTitle} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Ex.: Matemática básica — revisão" />
-            </label>
-          </div>
-
-          <label className="block text-sm font-semibold text-slate-700">Descrição
-            <textarea name="description" maxLength={5000} rows={3} defaultValue={selected?.description ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Explique brevemente o conteúdo e como ele ajuda nos estudos." />
-          </label>
-
-          <label className="block text-sm font-semibold text-slate-700">Link do material (HTTPS)
-            <input name="url" type="url" defaultValue={selected?.url ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="https://..." />
-          </label>
-          <p className="text-xs text-slate-500">Nesta etapa, os materiais são cadastrados por link. Para livros e PDFs, use somente arquivos de domínio público, licenciados ou cuja distribuição esteja autorizada. O tipo “Livro digital” é identificado no título, sem alteração no banco de dados.</p>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            {selectOptions("subject_id", "Disciplina", (subjects ?? []) as Row[], selected?.subject_id ?? "")}
-            {selectOptions("topic_id", "Tópico", (topics ?? []) as Row[], selected?.topic_id ?? "")}
-          </div>
-          <p className="text-xs text-slate-500">O tópico selecionado deve pertencer à disciplina escolhida.</p>
-
-          <label className="block text-sm font-semibold text-slate-700">Disponibilidade
-            <select name="is_published" defaultValue={selected?.is_published ? "true" : "false"} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
-              <option value="false">Salvar como rascunho</option>
-              <option value="true">Publicar para os alunos</option>
-            </select>
-          </label>
-
-          <button className="rounded-lg bg-blue-950 px-6 py-3 font-bold text-white hover:bg-blue-900">
-            {selected ? "Salvar alterações" : "Cadastrar material"}
-          </button>
-        </form>
+        <MaterialForm
+          action={saveMaterial}
+          subjects={(subjects ?? []) as { id: string; name: string }[]}
+          topics={(topics ?? []) as { id: string; subject_id: string; name: string }[]}
+          selected={selected}
+        />
 
         <section className="space-y-4">
           <h2 className="text-xl font-bold text-blue-950">Materiais cadastrados</h2>
           {materialsError ? (
             <p className="rounded-xl bg-white p-5 text-slate-600">A lista de materiais não pôde ser carregada.</p>
-          ) : materials?.length ? (
+          ) : signedMaterials.length ? (
             <div className="space-y-3">
-              {(materials as Material[]).map((material) => (
+              {signedMaterials.map(({ material, fileUrl }) => (
                 <article key={material.id} className="rounded-xl bg-white p-5 shadow-sm">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-blue-950">{displayTitle(material)}</p>
-                      <p className="mt-2 text-xs text-slate-500">
-                        {typeLabel(material)} · {material.is_published ? "Publicado" : "Rascunho"}
-                      </p>
-                      {material.url && <a href={material.url} target="_blank" rel="noreferrer" className="mt-2 inline-block break-all text-sm text-blue-800 underline">Abrir material</a>}
+                      <p className="mt-2 text-xs text-slate-500">{typeLabel(material)} · {material.is_published ? "Publicado" : "Rascunho"}</p>
+                      {material.url && <a href={material.url} target="_blank" rel="noreferrer" className="mt-2 inline-block break-all text-sm text-blue-800 underline">Abrir link</a>}
+                      {fileUrl && <a href={fileUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block break-all text-sm text-blue-800 underline">Abrir arquivo enviado</a>}
+                      {material.storage_path && !fileUrl && <p className="mt-2 text-xs text-red-700">Arquivo armazenado, mas não foi possível gerar o link temporário.</p>}
                     </div>
                     <div className="flex gap-2">
                       <Link href={`/admin/materiais?editar=${material.id}`} className="rounded-lg border border-blue-900 px-4 py-2 text-sm font-semibold text-blue-950">Editar</Link>
                       <form action={deleteMaterial}>
                         <input type="hidden" name="id" value={material.id} />
-                        <button className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700" formAction={deleteMaterial}>Excluir</button>
+                        <button className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700">Excluir</button>
                       </form>
                     </div>
                   </div>
