@@ -330,7 +330,7 @@ async function PlanoEstudosContent({
                           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                             <div className="rounded-lg bg-slate-50 p-3">
                               <strong className="block text-xl text-blue-950">{performance.answered}</strong>
-                              <span className="text-xs text-slate-600">Respondidas</span>
+                              <span className="text-xs text-slate-600" >Tentativas</span>
                             </div>
                             <div className="rounded-lg bg-emerald-50 p-3">
                               <strong className="block text-xl text-emerald-800">{performance.correct}</strong>
