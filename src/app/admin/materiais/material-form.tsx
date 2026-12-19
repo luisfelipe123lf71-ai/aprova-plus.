@@ -61,7 +61,7 @@ export default function MaterialForm({ action, subjects, topics, selected }: Pro
       const isVideo = kind === "video";
       const allowed = isVideo
         ? ["video/mp4", "video/webm", "video/quicktime"].includes(file.type) ||
-          /\\.(mp4|webm|mov)$/i.test(file.name)
+          /\.(mp4|webm|mov)$/i.test(file.name)
         : file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
 
       if (!allowed || file.size > MAX_FILE_SIZE) {
