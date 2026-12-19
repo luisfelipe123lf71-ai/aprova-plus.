@@ -3,7 +3,13 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { ClearActionQuery } from "@/components/clear-action-query";
 import MaterialForm from "./material-form";
+import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
+
+function adminRedirect(path: string): never {
+  redirect(path, "replace");
+}
 
 type Row = { id: string; [key: string]: unknown };
 type Material = {
@@ -73,8 +79,8 @@ async function MateriaisContent({
   await connection();
   const supabase = await createClient();
   const { data: authData, error: authError } = await supabase.auth.getClaims();
-  if (authError || !authData?.claims) redirect("/login");
-  if (authData.claims.app_metadata?.role !== "admin") redirect("/");
+  if (authError || !authData?.claims) adminRedirect("/login");
+  if (authData.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
   const params = await searchParams;
   const [
@@ -93,8 +99,8 @@ async function MateriaisContent({
     "use server";
     const client = await createClient();
     const { data: claimsData, error: claimsError } = await client.auth.getClaims();
-    if (claimsError || !claimsData?.claims) redirect("/login");
-    if (claimsData.claims.app_metadata?.role !== "admin") redirect("/");
+    if (claimsError || !claimsData?.claims) adminRedirect("/login");
+    if (claimsData.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
     const id = String(formData.get("id") ?? "").trim();
     const submittedTitle = String(formData.get("title") ?? "").trim();
@@ -119,7 +125,7 @@ async function MateriaisContent({
       (topicId && !uuidPattern.test(topicId)) ||
       (topicId && !subjectId) ||
       (uploadedPath && (!uploadedPath.startsWith("materials/") || uploadedPath.length > 300))
-    ) redirect("/admin/materiais?resultado=dados-invalidos");
+    ) adminRedirect("/admin/materiais?resultado=dados-invalidos");
 
     const linkOnly = kind === "article" || kind === "external_link";
     const fileOnly = kind === "pdf";
@@ -129,12 +135,12 @@ async function MateriaisContent({
       (!linkOnly && !fileOnly && method !== "link" && method !== "file") ||
       (method === "link" && !validHttpsUrl(url)) ||
       (method === "file" && !!url)
-    ) redirect("/admin/materiais?resultado=dados-invalidos");
+    ) adminRedirect("/admin/materiais?resultado=dados-invalidos");
 
     if (topicId) {
       const { data: topic, error: topicError } = await client.from("topics")
         .select("id").eq("id", topicId).eq("subject_id", subjectId).maybeSingle();
-      if (topicError || !topic) redirect("/admin/materiais?resultado=topico-invalido");
+      if (topicError || !topic) adminRedirect("/admin/materiais?resultado=topico-invalido");
     }
 
     const materialType = kind === "book" ? "pdf" : kind;
@@ -142,22 +148,22 @@ async function MateriaisContent({
     if (id) {
       const { data: existing, error: existingError } = await client.from("materials")
         .select("storage_path").eq("id", id).maybeSingle();
-      if (existingError || !existing) redirect("/admin/materiais?resultado=nao-encontrado");
+      if (existingError || !existing) adminRedirect("/admin/materiais?resultado=nao-encontrado");
       oldStoragePath = existing.storage_path;
     }
 
     if (method === "file" && !uploadedPath && !oldStoragePath) {
-      redirect("/admin/materiais?resultado=arquivo-obrigatorio");
+      adminRedirect("/admin/materiais?resultado=arquivo-obrigatorio");
     }
     if (method !== "file" && uploadedPath) {
-      redirect("/admin/materiais?resultado=dados-invalidos");
+      adminRedirect("/admin/materiais?resultado=dados-invalidos");
     }
 
     if (uploadedPath) {
       const { data: verifiedFile, error: verifyError } = await client.storage
         .from(BUCKET).createSignedUrl(uploadedPath, 60);
       if (verifyError || !verifiedFile?.signedUrl) {
-        redirect("/admin/materiais?resultado=erro-upload");
+        adminRedirect("/admin/materiais?resultado=erro-upload");
       }
     }
 
@@ -182,54 +188,40 @@ async function MateriaisContent({
         .update(values).eq("id", id).select("id").maybeSingle();
       if (updateError || !updated) {
         if (uploadedPath) await client.storage.from(BUCKET).remove([uploadedPath]);
-        redirect("/admin/materiais?resultado=erro");
+        adminRedirect("/admin/materiais?resultado=erro");
       }
     } else {
       const { error: insertError } = await client.from("materials").insert(values);
       if (insertError) {
         if (uploadedPath) await client.storage.from(BUCKET).remove([uploadedPath]);
-        redirect("/admin/materiais?resultado=erro");
+        adminRedirect("/admin/materiais?resultado=erro");
       }
     }
 
     if (oldStoragePath && oldStoragePath !== newStoragePath) {
       await client.storage.from(BUCKET).remove([oldStoragePath]);
     }
-    redirect("/admin/materiais?resultado=salvo");
+    adminRedirect("/admin/materiais?resultado=salvo");
   }
 
   async function deleteMaterial(formData: FormData) {
     "use server";
     const client = await createClient();
     const { data: claimsData, error: claimsError } = await client.auth.getClaims();
-    if (claimsError || !claimsData?.claims) redirect("/login");
-    if (claimsData.claims.app_metadata?.role !== "admin") redirect("/");
+    if (claimsError || !claimsData?.claims) adminRedirect("/login");
+    if (claimsData.claims.app_metadata?.role !== "admin") adminRedirect("/");
     const id = String(formData.get("id") ?? "").trim();
-    if (!uuidPattern.test(id)) redirect("/admin/materiais?resultado=dados-invalidos");
+    if (!uuidPattern.test(id)) adminRedirect("/admin/materiais?resultado=dados-invalidos");
     const { data: existing, error: readError } = await client.from("materials")
       .select("storage_path").eq("id", id).maybeSingle();
-    if (readError || !existing) redirect("/admin/materiais?resultado=nao-encontrado");
+    if (readError || !existing) adminRedirect("/admin/materiais?resultado=nao-encontrado");
     const { error } = await client.from("materials").delete().eq("id", id);
-    if (error) redirect("/admin/materiais?resultado=erro-excluir");
+    if (error) adminRedirect("/admin/materiais?resultado=erro-excluir");
     if (existing.storage_path) await client.storage.from(BUCKET).remove([existing.storage_path]);
-    redirect("/admin/materiais?resultado=excluido");
+    adminRedirect("/admin/materiais?resultado=excluido");
   }
 
   const materialRows = (materials ?? []) as Material[];
-  const selectedId = params.editar && uuidPattern.test(params.editar) ? params.editar : "";
-  const selectedMaterial = materialRows.find((item) => item.id === selectedId);
-  const selected = selectedMaterial ? {
-    id: selectedMaterial.id,
-    title: displayTitle(selectedMaterial),
-    description: selectedMaterial.description,
-    material_kind: kindOf(selectedMaterial),
-    url: selectedMaterial.url,
-    storage_path: selectedMaterial.storage_path,
-    subject_id: selectedMaterial.subject_id,
-    topic_id: selectedMaterial.topic_id,
-    is_published: selectedMaterial.is_published,
-  } : null;
-
   const signedMaterials = await Promise.all(materialRows.map(async (material) => {
     if (!material.storage_path) return { material, fileUrl: null as string | null };
     const { data } = await supabase.storage.from(BUCKET).createSignedUrl(material.storage_path, 60 * 60);
@@ -252,6 +244,7 @@ async function MateriaisContent({
 
   return (
     <main className="min-h-screen bg-slate-100">
+      <ClearActionQuery />
       <header className="bg-blue-950 px-6 py-5 text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <div>
@@ -273,12 +266,17 @@ async function MateriaisContent({
         {materialsError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">Não foi possível carregar os materiais.</p>}
         {(subjectsError || topicsError) && <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Não foi possível carregar todas as disciplinas e tópicos.</p>}
 
-        <MaterialForm
-          action={saveMaterial}
-          subjects={(subjects ?? []) as { id: string; name: string }[]}
-          topics={(topics ?? []) as { id: string; subject_id: string; name: string }[]}
-          selected={selected}
-        />
+        <details className="rounded-2xl bg-white p-6 shadow-sm">
+          <summary className="cursor-pointer list-none text-xl font-bold text-blue-950">Cadastrar material <span className="float-right text-sm text-blue-700">+</span></summary>
+          <div className="mt-4">
+            <MaterialForm
+              action={saveMaterial}
+              subjects={(subjects ?? []) as { id: string; name: string }[]}
+              topics={(topics ?? []) as { id: string; subject_id: string; name: string }[]}
+              selected={null}
+            />
+          </div>
+        </details>
 
         <section className="space-y-4">
           <h2 className="text-xl font-bold text-blue-950">Materiais cadastrados</h2>
@@ -297,10 +295,30 @@ async function MateriaisContent({
                       {material.storage_path && !fileUrl && <p className="mt-2 text-xs text-red-700">Arquivo armazenado, mas não foi possível gerar o link temporário.</p>}
                     </div>
                     <div className="flex gap-2">
-                      <Link href={`/admin/materiais?editar=${material.id}`} className="rounded-lg border border-blue-900 px-4 py-2 text-sm font-semibold text-blue-950">Editar</Link>
+                      <details className="min-w-0 flex-1">
+                        <summary className="cursor-pointer list-none rounded-lg border border-blue-900 px-4 py-2 text-center text-sm font-semibold text-blue-950">Editar</summary>
+                        <div className="mt-4">
+                          <MaterialForm
+                            action={saveMaterial}
+                    subjects={(subjects ?? []) as { id: string; name: string }[]}
+                    topics={(topics ?? []) as { id: string; subject_id: string; name: string }[]}
+                    selected={{
+                      id: material.id,
+                      title: displayTitle(material),
+                      description: material.description,
+                      material_kind: kindOf(material),
+                      url: material.url,
+                      storage_path: material.storage_path,
+                      subject_id: material.subject_id,
+                      topic_id: material.topic_id,
+                      is_published: material.is_published,
+                    }}
+                          />
+                        </div>
+                      </details>
                       <form action={deleteMaterial}>
                         <input type="hidden" name="id" value={material.id} />
-                        <button className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700">Excluir</button>
+                        <ConfirmDeleteButton />
                       </form>
                     </div>
                   </div>

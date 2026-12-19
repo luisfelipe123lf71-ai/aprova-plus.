@@ -3,6 +3,12 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { ClearActionQuery } from "@/components/clear-action-query";
+import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
+
+function adminRedirect(path: string): never {
+  redirect(path, "replace");
+}
 
 type Row = { id: string; [key: string]: unknown };
 type Alternative = {
@@ -61,16 +67,16 @@ async function AdminQuestoesContent({
   const supabase = await createClient();
   const { data: authData, error: authError } = await supabase.auth.getClaims();
 
-  if (authError || !authData?.claims) redirect("/login");
-  if (authData.claims.app_metadata?.role !== "admin") redirect("/");
+  if (authError || !authData?.claims) adminRedirect("/login");
+  if (authData.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
   async function saveQuestion(formData: FormData) {
     "use server";
 
     const client = await createClient();
     const { data: claimsData, error: claimsError } = await client.auth.getClaims();
-    if (claimsError || !claimsData?.claims) redirect("/login");
-    if (claimsData.claims.app_metadata?.role !== "admin") redirect("/");
+    if (claimsError || !claimsData?.claims) adminRedirect("/login");
+    if (claimsData.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
     const id = String(formData.get("id") ?? "").trim();
     const statement = String(formData.get("statement") ?? "").trim();
@@ -108,7 +114,7 @@ async function AdminQuestoesContent({
       (topicId && !uuidPattern.test(topicId)) ||
       (topicId && !subjectId)
     ) {
-      redirect("/admin/questoes?resultado=dados-invalidos");
+      adminRedirect("/admin/questoes?resultado=dados-invalidos");
     }
 
     if (topicId) {
@@ -118,7 +124,7 @@ async function AdminQuestoesContent({
         .eq("id", topicId)
         .eq("subject_id", subjectId)
         .maybeSingle();
-      if (topicError || !topic) redirect("/admin/questoes?resultado=topico-invalido");
+      if (topicError || !topic) adminRedirect("/admin/questoes?resultado=topico-invalido");
     }
 
     const values = {
@@ -142,15 +148,15 @@ async function AdminQuestoesContent({
         .eq("id", id)
         .select("id")
         .maybeSingle();
-      if (updateError) redirect("/admin/questoes?resultado=erro");
-      if (!updated) redirect("/admin/questoes?resultado=nao-encontrada");
+      if (updateError) adminRedirect("/admin/questoes?resultado=erro");
+      if (!updated) adminRedirect("/admin/questoes?resultado=nao-encontrada");
     } else {
       const { data: created, error: insertError } = await client
         .from("questions")
         .insert(values)
         .select("id")
         .single();
-      if (insertError || !created) redirect("/admin/questoes?resultado=erro");
+      if (insertError || !created) adminRedirect("/admin/questoes?resultado=erro");
       questionId = created.id;
     }
 
@@ -158,7 +164,7 @@ async function AdminQuestoesContent({
       .from("alternatives")
       .select("id, label, content, sort_order")
       .eq("question_id", questionId);
-    if (alternativesReadError) redirect("/admin/questoes?resultado=alternativas-erro");
+    if (alternativesReadError) adminRedirect("/admin/questoes?resultado=alternativas-erro");
 
     const existing = (oldAlternatives ?? []) as Alternative[];
     const savedIds: Record<string, string> = {};
@@ -173,7 +179,7 @@ async function AdminQuestoesContent({
           .eq("question_id", questionId)
           .select("id")
           .maybeSingle();
-        if (updateError || !updated) redirect("/admin/questoes?resultado=alternativas-erro");
+        if (updateError || !updated) adminRedirect("/admin/questoes?resultado=alternativas-erro");
         savedIds[answer.label] = updated.id;
       } else {
         const { data: inserted, error: insertError } = await client
@@ -186,7 +192,7 @@ async function AdminQuestoesContent({
           })
           .select("id")
           .single();
-        if (insertError || !inserted) redirect("/admin/questoes?resultado=alternativas-erro");
+        if (insertError || !inserted) adminRedirect("/admin/questoes?resultado=alternativas-erro");
         savedIds[answer.label] = inserted.id;
       }
     }
@@ -196,7 +202,7 @@ async function AdminQuestoesContent({
       p_question_id: questionId,
       p_correct_alternative_id: correctAlternativeId,
     });
-    if (answerKeyError) redirect("/admin/questoes?resultado=gabarito-erro");
+    if (answerKeyError) adminRedirect("/admin/questoes?resultado=gabarito-erro");
 
     const obsoleteIds = existing
       .filter((item) => !answers.some((answer) => answer.label === item.label))
@@ -207,10 +213,27 @@ async function AdminQuestoesContent({
         .delete()
         .in("id", obsoleteIds)
         .eq("question_id", questionId);
-      if (deleteError) redirect("/admin/questoes?resultado=alternativas-erro");
+      if (deleteError) adminRedirect("/admin/questoes?resultado=alternativas-erro");
     }
 
-    redirect("/admin/questoes?resultado=salvo");
+    adminRedirect("/admin/questoes?resultado=salvo");
+  }
+
+  async function deleteQuestion(formData: FormData) {
+    "use server";
+    const client = await createClient();
+    const { data, error } = await client.auth.getClaims();
+    if (error || !data?.claims) adminRedirect("/login");
+    if (data.claims.app_metadata?.role !== "admin") adminRedirect("/");
+
+    const id = String(formData.get("id") ?? "").trim();
+    if (!uuidPattern.test(id)) adminRedirect("/admin/questoes?resultado=dados-invalidos");
+
+    const { data: deleted, error: deleteError } = await client
+      .from("questions").delete().eq("id", id).select("id").maybeSingle();
+    if (deleteError) adminRedirect("/admin/questoes?resultado=erro-excluir");
+    if (!deleted) adminRedirect("/admin/questoes?resultado=nao-encontrada");
+    adminRedirect("/admin/questoes?resultado=excluida");
   }
 
   const params = await searchParams;
@@ -220,25 +243,27 @@ async function AdminQuestoesContent({
     { data: boards, error: boardsError },
     { data: subjects, error: subjectsError },
     { data: topics, error: topicsError },
+    { data: allAlternatives, error: allAlternativesError },
   ] = await Promise.all([
     supabase.from("questions").select("id, statement, explanation, difficulty, exam_id, board_id, subject_id, topic_id, source_label, source_url, is_published, created_at").order("created_at", { ascending: false }),
     supabase.from("exams").select("id, title").order("title"),
     supabase.from("boards").select("id, name").order("name"),
     supabase.from("subjects").select("id, name").order("name"),
     supabase.from("topics").select("id, subject_id, name").order("name"),
+    supabase.from("alternatives").select("id, question_id, label, content, sort_order").order("sort_order"),
   ]);
 
-  const selectedId = params.editar && uuidPattern.test(params.editar) ? params.editar : "";
-  const selectedQuestion = ((questions ?? []) as Row[]).find((item) => item.id === selectedId) ?? null;
-  const { data: selectedAlternatives, error: selectedAlternativesError } = selectedId
-    ? await supabase.from("alternatives").select("id, question_id, label, content, sort_order").eq("question_id", selectedId).order("sort_order")
-    : { data: [], error: null };
-  const alternativeMap = new Map(
-    ((selectedAlternatives ?? []) as Alternative[]).map((item) => [item.label, item.content]),
-  );
+  const alternativesByQuestion = new Map<string, Map<string, string>>();
+  for (const alternative of (allAlternatives ?? []) as Alternative[]) {
+    const current = alternativesByQuestion.get(alternative.question_id) ?? new Map<string, string>();
+    current.set(alternative.label, alternative.content);
+    alternativesByQuestion.set(alternative.question_id, current);
+  }
 
   const messages: Record<string, string> = {
     salvo: "Questão salva. O gabarito foi atualizado.",
+    excluida: "Questão excluída com sucesso.",
+    "erro-excluir": "Não foi possível excluir a questão. Ela pode estar vinculada a tentativas ou provas anteriores.",
     "dados-invalidos": "Preencha o enunciado, as alternativas A–D e escolha um gabarito válido. A alternativa E é opcional.",
     "topico-invalido": "O tópico selecionado não pertence à disciplina escolhida.",
     erro: "Não foi possível salvar a questão.",
@@ -247,7 +272,7 @@ async function AdminQuestoesContent({
     "gabarito-erro": "Não foi possível gravar o gabarito. Confira as alternativas e tente novamente.",
   };
 
-  const loadError = questionsError || examsError || boardsError || subjectsError || topicsError;
+  const loadError = questionsError || examsError || boardsError || subjectsError || topicsError || allAlternativesError;
   const message = params.resultado ? messages[params.resultado] : undefined;
   const referenceData = [
     { label: "concurso", error: examsError },
@@ -279,6 +304,7 @@ async function AdminQuestoesContent({
 
   return (
     <main className="min-h-screen bg-slate-100">
+      <ClearActionQuery />
       <header className="bg-blue-950 px-6 py-5 text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <div>
@@ -298,25 +324,23 @@ async function AdminQuestoesContent({
 
         {message && <p role="status" className="rounded-xl bg-blue-50 p-4 text-sm text-blue-950">{message}</p>}
         {loadError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">Não foi possível carregar todos os dados. Verifique as tabelas e tente atualizar a página.</p>}
-        {selectedAlternativesError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">Não foi possível carregar as alternativas desta questão.</p>}
+        {allAlternativesError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">Não foi possível carregar as alternativas das questões.</p>}
         {referenceData && <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Não foi possível carregar {referenceData.label}s. O cadastro pode ficar incompleto.</p>}
 
-        <form action={saveQuestion} className="space-y-5 rounded-2xl bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-bold text-blue-950">{selectedQuestion ? "Editar questão" : "Cadastrar questão"}</h2>
-            {selectedQuestion && <Link href="/admin/questoes" className="text-sm font-semibold text-blue-800 underline">Cancelar edição</Link>}
-          </div>
-          {selectedQuestion && <input type="hidden" name="id" value={selectedQuestion.id} />}
+        <details className="rounded-2xl bg-white p-6 shadow-sm">
+          <summary className="cursor-pointer list-none text-xl font-bold text-blue-950">Cadastrar questão <span className="float-right text-sm text-blue-700">+</span></summary>
+        <form action={saveQuestion} className="mt-4 space-y-5 rounded-2xl bg-slate-50 p-6 shadow-sm">
+          <h3 className="text-lg font-bold text-blue-950">Cadastrar questão</h3>
 
           <label className="block text-sm font-semibold text-slate-700">Enunciado *
-            <textarea name="statement" required maxLength={20000} rows={6} defaultValue={field(selectedQuestion, "statement")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Digite o enunciado completo da questão." />
+            <textarea name="statement" required maxLength={20000} rows={6} defaultValue="" className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Digite o enunciado completo da questão." />
           </label>
 
           <div className="grid gap-4 md:grid-cols-2">
-            {referenceSelect("exam_id", "Concurso", (exams ?? []) as Row[], field(selectedQuestion, "exam_id"))}
-            {referenceSelect("board_id", "Banca", (boards ?? []) as Row[], field(selectedQuestion, "board_id"))}
-            {referenceSelect("subject_id", "Disciplina", (subjects ?? []) as Row[], field(selectedQuestion, "subject_id"))}
-            {referenceSelect("topic_id", "Tópico", (topics ?? []) as Row[], field(selectedQuestion, "topic_id"))}
+            {referenceSelect("exam_id", "Concurso", (exams ?? []) as Row[], "" )}
+            {referenceSelect("board_id", "Banca", (boards ?? []) as Row[], "" )}
+            {referenceSelect("subject_id", "Disciplina", (subjects ?? []) as Row[], "" )}
+            {referenceSelect("topic_id", "Tópico", (topics ?? []) as Row[], "" )}
           </div>
           <p className="text-xs text-slate-500">O tópico deve pertencer à disciplina selecionada. Se necessário, deixe o tópico como “Não informado”.</p>
 
@@ -330,7 +354,7 @@ async function AdminQuestoesContent({
                   required={label !== "E"}
                   maxLength={5000}
                   rows={2}
-                  defaultValue={alternativeMap.get(label) ?? ""}
+                  defaultValue=""
                   className="mt-1 w-full rounded-lg border border-slate-300 p-3"
                   placeholder={label === "E" ? "Preencha somente se a questão tiver cinco alternativas." : `Texto da alternativa ${label}`}
                 />
@@ -344,24 +368,24 @@ async function AdminQuestoesContent({
               {labels.map((label) => <option key={label} value={label}>{label}</option>)}
             </select>
           </label>
-          {selectedQuestion && <p className="text-xs text-amber-700">Por segurança, selecione novamente o gabarito ao editar. O gabarito anterior não é exposto na tela administrativa.</p>}
+          
 
           <label className="block text-sm font-semibold text-slate-700">Explicação / comentário
-            <textarea name="explanation" maxLength={20000} rows={4} defaultValue={field(selectedQuestion, "explanation")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Explique por que a alternativa escolhida está correta." />
+            <textarea name="explanation" maxLength={20000} rows={4} defaultValue="" className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Explique por que a alternativa escolhida está correta." />
           </label>
 
           <div className="grid gap-4 md:grid-cols-2">
             <label className="block text-sm font-semibold text-slate-700">Fonte / identificação
-              <input name="source_label" maxLength={300} defaultValue={field(selectedQuestion, "source_label")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Ex.: PC-RO 2022 — Cebraspe" />
+              <input name="source_label" maxLength={300} defaultValue="" className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="Ex.: PC-RO 2022 — Cebraspe" />
             </label>
             <label className="block text-sm font-semibold text-slate-700">Link da fonte (HTTPS)
-              <input name="source_url" type="url" defaultValue={field(selectedQuestion, "source_url")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="https://..." />
+              <input name="source_url" type="url" defaultValue="" className="mt-1 w-full rounded-lg border border-slate-300 p-3" placeholder="https://..." />
             </label>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
             <label className="block text-sm font-semibold text-slate-700">Dificuldade
-              <select name="difficulty" defaultValue={field(selectedQuestion, "difficulty")} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
+              <select name="difficulty" defaultValue="" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
                 <option value="">Não informada</option>
                 <option value="easy">Fácil</option>
                 <option value="medium">Média</option>
@@ -369,7 +393,7 @@ async function AdminQuestoesContent({
               </select>
             </label>
             <label className="block text-sm font-semibold text-slate-700">Disponibilidade
-              <select name="is_published" defaultValue={booleanField(selectedQuestion, "is_published") ? "true" : "false"} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
+              <select name="is_published" defaultValue={"false"} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
                 <option value="false">Salvar como rascunho</option>
                 <option value="true">Publicar para os alunos</option>
               </select>
@@ -377,9 +401,11 @@ async function AdminQuestoesContent({
           </div>
 
           <button className="rounded-lg bg-blue-950 px-6 py-3 font-bold text-white hover:bg-blue-900">
-            {selectedQuestion ? "Salvar alterações" : "Cadastrar questão"}
+            Cadastrar questão
           </button>
         </form>
+
+        </details>
 
         <section className="space-y-4">
           <h2 className="text-xl font-bold text-blue-950">Questões cadastradas</h2>
@@ -398,7 +424,66 @@ async function AdminQuestoesContent({
                         {field(question, "difficulty") || "Dificuldade não informada"}
                       </p>
                     </div>
-                    <Link href={`/admin/questoes?editar=${question.id}`} className="shrink-0 rounded-lg border border-blue-900 px-4 py-2 text-sm font-semibold text-blue-950">Editar</Link>
+                    <details className="shrink-0">
+                      <summary className="cursor-pointer list-none rounded-lg border border-blue-900 px-4 py-2 text-sm font-semibold text-blue-950">Editar</summary>
+                      <div className="mt-4 w-full">
+                        <form action={saveQuestion} className="space-y-5 rounded-2xl bg-slate-50 p-6 shadow-sm">
+                          <input type="hidden" name="id" value={question.id} />
+                          <label className="block text-sm font-semibold text-slate-700">Enunciado *
+                            <textarea name="statement" required maxLength={20000} rows={6} defaultValue={field(question, "statement")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" />
+                          </label>
+                          <div className="grid gap-4 md:grid-cols-2">
+                            {referenceSelect("exam_id", "Concurso", (exams ?? []) as Row[], field(question, "exam_id"))}
+                            {referenceSelect("board_id", "Banca", (boards ?? []) as Row[], field(question, "board_id"))}
+                            {referenceSelect("subject_id", "Disciplina", (subjects ?? []) as Row[], field(question, "subject_id"))}
+                            {referenceSelect("topic_id", "Tópico", (topics ?? []) as Row[], field(question, "topic_id"))}
+                          </div>
+                          <fieldset className="space-y-3">
+                            <legend className="text-sm font-bold text-blue-950">Alternativas</legend>
+                            {labels.map((label) => (
+                              <label key={label} className="block text-sm font-semibold text-slate-700">
+                                Alternativa {label}{label !== "E" ? " *" : " (opcional)"}
+                                <textarea name={`alternative_${label}`} required={label !== "E"} maxLength={5000} rows={2} defaultValue={alternativesByQuestion.get(question.id)?.get(label) ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 p-3" />
+                              </label>
+                            ))}
+                          </fieldset>
+                          <label className="block text-sm font-semibold text-slate-700">Gabarito *
+                            <select name="correct_label" required defaultValue="" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
+                              <option value="" disabled>Selecione a alternativa correta</option>
+                              {labels.map((label) => <option key={label} value={label}>{label}</option>)}
+                            </select>
+                          </label>
+                          <label className="block text-sm font-semibold text-slate-700">Explicação / comentário
+                            <textarea name="explanation" maxLength={20000} rows={4} defaultValue={field(question, "explanation")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" />
+                          </label>
+                          <div className="grid gap-4 md:grid-cols-2">
+                            <label className="block text-sm font-semibold text-slate-700">Fonte / identificação
+                              <input name="source_label" maxLength={300} defaultValue={field(question, "source_label")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" />
+                            </label>
+                            <label className="block text-sm font-semibold text-slate-700">Link da fonte (HTTPS)
+                              <input name="source_url" type="url" defaultValue={field(question, "source_url")} className="mt-1 w-full rounded-lg border border-slate-300 p-3" />
+                            </label>
+                          </div>
+                          <div className="grid gap-4 md:grid-cols-2">
+                            <label className="block text-sm font-semibold text-slate-700">Dificuldade
+                              <select name="difficulty" defaultValue={field(question, "difficulty")} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
+                                <option value="">Não informada</option><option value="easy">Fácil</option><option value="medium">Média</option><option value="hard">Difícil</option>
+                              </select>
+                            </label>
+                            <label className="block text-sm font-semibold text-slate-700">Disponibilidade
+                              <select name="is_published" defaultValue={booleanField(question, "is_published") ? "true" : "false"} className="mt-1 w-full rounded-lg border border-slate-300 p-3">
+                                <option value="false">Salvar como rascunho</option><option value="true">Publicar para os alunos</option>
+                              </select>
+                            </label>
+                          </div>
+                          <button className="rounded-lg bg-blue-950 px-6 py-3 font-bold text-white">Salvar alterações</button>
+                        </form>
+                      </div>
+                    </details>
+                    <form action={deleteQuestion} className="shrink-0">
+                      <input type="hidden" name="id" value={question.id} />
+                      <ConfirmDeleteButton />
+                    </form>
                   </div>
                 </article>
               ))}

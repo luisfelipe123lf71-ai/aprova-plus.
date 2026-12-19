@@ -4,6 +4,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { ClearActionQuery } from "@/components/clear-action-query";
+import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
+
+function adminRedirect(path: string): never {
+  redirect(path, "replace");
+}
 
 type Row = { id: string; [key: string]: unknown };
 
@@ -161,16 +166,16 @@ async function AdminConcursosContent({
   const supabase = await createClient();
   const { data: authData, error: authError } = await supabase.auth.getClaims();
 
-  if (authError || !authData?.claims) redirect("/login");
-  if (authData.claims.app_metadata?.role !== "admin") redirect("/");
+  if (authError || !authData?.claims) adminRedirect("/login");
+  if (authData.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
   async function saveExam(formData: FormData) {
     "use server";
 
     const client = await createClient();
     const { data, error } = await client.auth.getClaims();
-    if (error || !data?.claims) redirect("/login");
-    if (data.claims.app_metadata?.role !== "admin") redirect("/");
+    if (error || !data?.claims) adminRedirect("/login");
+    if (data.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
     const title = String(formData.get("title") ?? "").trim();
     const status = String(formData.get("status") ?? "");
@@ -182,7 +187,7 @@ async function AdminConcursosContent({
       !statuses.some(([value]) => value === status) ||
       (id && !uuidPattern.test(id))
     ) {
-      redirect(`/admin/concursos?resultado=dados-invalidos${feedbackQuery}`);
+      adminRedirect(`/admin/concursos?resultado=dados-invalidos${feedbackQuery}`);
     }
 
     const nullable = (name: string) => {
@@ -196,7 +201,7 @@ async function AdminConcursosContent({
       (institutionId && !uuidPattern.test(institutionId)) ||
       (boardId && !uuidPattern.test(boardId))
     ) {
-      redirect(`/admin/concursos?resultado=dados-invalidos${feedbackQuery}`);
+      adminRedirect(`/admin/concursos?resultado=dados-invalidos${feedbackQuery}`);
     }
 
     const noticeUrl = nullable("notice_url");
@@ -205,7 +210,7 @@ async function AdminConcursosContent({
       (noticeUrl && !isValidHttpsUrl(noticeUrl)) ||
       (registrationUrl && !isValidHttpsUrl(registrationUrl))
     ) {
-      redirect(`/admin/concursos?resultado=dados-invalidos${feedbackQuery}`);
+      adminRedirect(`/admin/concursos?resultado=dados-invalidos${feedbackQuery}`);
     }
 
     const registrationStartsValue = nullable("registration_starts_at");
@@ -232,7 +237,7 @@ async function AdminConcursosContent({
         registrationEndsAt &&
         registrationStartsAt > registrationEndsAt)
     ) {
-      redirect(`/admin/concursos?resultado=dados-invalidos${feedbackQuery}`);
+      adminRedirect(`/admin/concursos?resultado=dados-invalidos${feedbackQuery}`);
     }
 
     const values = {
@@ -262,20 +267,37 @@ async function AdminConcursosContent({
           .single();
 
     if (result.error) {
-      redirect(
+      adminRedirect(
         `/admin/concursos?resultado=erro&codigo=${encodeURIComponent(result.error.code || "desconhecido")}${id ? `&concurso=${encodeURIComponent(id)}#concurso-${id}` : ""}`,
       );
     }
 
     if (!result.data) {
-      redirect(`/admin/concursos?resultado=nao-encontrado${feedbackQuery}`);
+      adminRedirect(`/admin/concursos?resultado=nao-encontrado${feedbackQuery}`);
     }
 
     if (result.data.board_id !== boardId) {
-      redirect(`/admin/concursos?resultado=nao-confirmado${feedbackQuery}`);
+      adminRedirect(`/admin/concursos?resultado=nao-confirmado${feedbackQuery}`);
     }
 
-    redirect(`/admin/concursos?resultado=salvo&concurso=${encodeURIComponent(result.data.id)}#concurso-${result.data.id}`);
+    adminRedirect(`/admin/concursos?resultado=salvo&concurso=${encodeURIComponent(result.data.id)}#concurso-${result.data.id}`);
+  }
+
+  async function deleteExam(formData: FormData) {
+    "use server";
+    const client = await createClient();
+    const { data, error } = await client.auth.getClaims();
+    if (error || !data?.claims) adminRedirect("/login");
+    if (data.claims.app_metadata?.role !== "admin") adminRedirect("/");
+
+    const id = String(formData.get("id") ?? "").trim();
+    if (!uuidPattern.test(id)) adminRedirect("/admin/concursos?resultado=dados-invalidos");
+
+    const { data: deleted, error: deleteError } = await client
+      .from("exams").delete().eq("id", id).select("id").maybeSingle();
+    if (deleteError) adminRedirect(`/admin/concursos?resultado=erro-excluir&concurso=${encodeURIComponent(id)}`);
+    if (!deleted) adminRedirect(`/admin/concursos?resultado=nao-encontrado&concurso=${encodeURIComponent(id)}`);
+    adminRedirect(`/admin/concursos?resultado=excluido&concurso=${encodeURIComponent(id)}`);
   }
 
   const [
@@ -323,6 +345,12 @@ async function AdminConcursosContent({
   }
 
   function examFeedback() {
+    if (result === "excluido") {
+      return <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">Concurso excluído com sucesso.</p>;
+    }
+    if (result === "erro-excluir") {
+      return <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Não foi possível excluir o concurso porque ele pode estar vinculado a cargos, questões ou provas anteriores.</p>;
+    }
     if (result === "salvo") {
       return <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">Concurso salvo com sucesso.</p>;
     }
@@ -532,6 +560,10 @@ async function AdminConcursosContent({
                       {examForm(row, index)}
                     </div>
                   </details>
+                  <form action={deleteExam} className="flex justify-end">
+                    <input type="hidden" name="id" value={id} />
+                    <ConfirmDeleteButton />
+                  </form>
                   {feedbackFor(id) && examFeedback()}
                 </div>
               );

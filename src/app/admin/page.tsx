@@ -110,6 +110,16 @@ async function AdminContent() {
               Organizar materiais de estudo.
             </p>
           </Link>
+
+          <Link
+            href="/admin/provas-anteriores"
+            className="block rounded-2xl bg-white p-6 shadow-sm transition hover:shadow-md"
+          >
+            <h2 className="text-lg font-bold text-blue-950">Provas anteriores</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Cadastrar provas anteriores em PDF para os alunos.
+            </p>
+          </Link>
         </div>
       </section>
     </main>

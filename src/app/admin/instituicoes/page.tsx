@@ -3,6 +3,12 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { ClearActionQuery } from "@/components/clear-action-query";
+import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
+
+function adminRedirect(path: string): never {
+  redirect(path, "replace");
+}
 
 type Institution = {
   id: string;
@@ -44,8 +50,8 @@ async function InstituicoesContent({
   await connection();
   const supabase = await createClient();
   const { data: authData, error: authError } = await supabase.auth.getClaims();
-  if (authError || !authData?.claims) redirect("/login");
-  if (authData.claims.app_metadata?.role !== "admin") redirect("/");
+  if (authError || !authData?.claims) adminRedirect("/login");
+  if (authData.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
   const params = await searchParams;
   const { data, error } = await supabase
@@ -57,8 +63,8 @@ async function InstituicoesContent({
     "use server";
     const client = await createClient();
     const { data: claimsData, error: claimsError } = await client.auth.getClaims();
-    if (claimsError || !claimsData?.claims) redirect("/login");
-    if (claimsData.claims.app_metadata?.role !== "admin") redirect("/");
+    if (claimsError || !claimsData?.claims) adminRedirect("/login");
+    if (claimsData.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
     const id = String(formData.get("id") ?? "").trim();
     const name = String(formData.get("name") ?? "").trim();
@@ -68,7 +74,7 @@ async function InstituicoesContent({
     if (
       !name || name.length > 200 || acronym.length > 40 ||
       (id && !uuidPattern.test(id)) || !validHttpsUrl(websiteUrl)
-    ) redirect("/admin/instituicoes?resultado=dados-invalidos");
+    ) adminRedirect("/admin/instituicoes?resultado=dados-invalidos");
 
     const values = {
       name,
@@ -83,14 +89,31 @@ async function InstituicoesContent({
         .eq("id", id)
         .select("id")
         .maybeSingle();
-      if (updateError) redirect("/admin/instituicoes?resultado=erro");
-      if (!updated) redirect("/admin/instituicoes?resultado=nao-encontrado");
+      if (updateError) adminRedirect("/admin/instituicoes?resultado=erro");
+      if (!updated) adminRedirect("/admin/instituicoes?resultado=nao-encontrado");
     } else {
       const { error: insertError } = await client.from("institutions").insert(values);
-      if (insertError) redirect("/admin/instituicoes?resultado=erro");
+      if (insertError) adminRedirect("/admin/instituicoes?resultado=erro");
     }
 
-    redirect("/admin/instituicoes?resultado=salvo");
+    adminRedirect("/admin/instituicoes?resultado=salvo");
+  }
+
+  async function deleteInstitution(formData: FormData) {
+    "use server";
+    const client = await createClient();
+    const { data, error } = await client.auth.getClaims();
+    if (error || !data?.claims) adminRedirect("/login");
+    if (data.claims.app_metadata?.role !== "admin") adminRedirect("/");
+
+    const id = String(formData.get("id") ?? "").trim();
+    if (!uuidPattern.test(id)) adminRedirect("/admin/instituicoes?resultado=dados-invalidos");
+
+    const { data: deleted, error: deleteError } = await client
+      .from("institutions").delete().eq("id", id).select("id").maybeSingle();
+    if (deleteError) adminRedirect("/admin/instituicoes?resultado=erro-excluir");
+    if (!deleted) adminRedirect("/admin/instituicoes?resultado=nao-encontrada");
+    adminRedirect("/admin/instituicoes?resultado=excluida");
   }
 
   const messages: Record<string, string> = {
@@ -98,11 +121,14 @@ async function InstituicoesContent({
     "dados-invalidos": "Confira os campos. Nome é obrigatório e o endereço deve usar HTTPS.",
     "nao-encontrado": "A instituição que você tentou editar não foi encontrada.",
     erro: "Não foi possível salvar. Verifique se já existe uma instituição com esse nome.",
+    excluida: "Instituição excluída com sucesso.",
+    "erro-excluir": "Não foi possível excluir a instituição porque ela pode estar vinculada a concursos.",
   };
   const message = params.resultado ? messages[params.resultado] : undefined;
 
   return (
     <main className="min-h-screen bg-slate-100">
+      <ClearActionQuery />
       <header className="bg-blue-950 px-6 py-5 text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <div>
@@ -140,7 +166,11 @@ async function InstituicoesContent({
           {!error && (!data || data.length === 0) && <p className="text-sm text-slate-600">Nenhuma instituição cadastrada.</p>}
           <div className="space-y-4">
             {((data ?? []) as Institution[]).map((institution) => (
-              <form key={institution.id} action={saveInstitution} className="grid gap-3 border-t border-slate-200 pt-4 md:grid-cols-4">
+              <details key={institution.id} className="border-t border-slate-200 pt-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg p-2 font-semibold text-blue-950 hover:bg-slate-50">
+                  <span>${institution.name}</span><span className="text-sm text-blue-700">Editar ⌄</span>
+                </summary>
+                <form action={saveInstitution} className="mt-3 grid gap-3 rounded-xl bg-slate-50 p-4 md:grid-cols-4">
                 <input type="hidden" name="id" value={institution.id} />
                 <label className="text-sm text-slate-700">Nome
                   <input name="name" required maxLength={200} defaultValue={institution.name} className="mt-1 w-full rounded-lg border border-slate-300 p-2" />
@@ -152,7 +182,12 @@ async function InstituicoesContent({
                   <input name="website_url" type="url" defaultValue={institution.website_url ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 p-2" />
                 </label>
                 <div className="flex items-end"><button className="w-full rounded-lg bg-blue-950 px-4 py-2 font-semibold text-white">Salvar edição</button></div>
-              </form>
+                </form>
+                <form action={deleteInstitution} className="mt-3 flex justify-end">
+                  <input type="hidden" name="id" value={institution.id} />
+                  <ConfirmDeleteButton />
+                </form>
+              </details>
             ))}
           </div>
         </div>
