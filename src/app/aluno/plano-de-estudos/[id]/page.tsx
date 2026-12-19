@@ -91,7 +91,7 @@ async function PlanoEstudosContent({
   ] = await Promise.all([
     supabase.from("materials").select("id, title, material_type, subject_id, topic_id").eq("is_published", true).order("title").limit(300),
     supabase.from("questions").select("id, statement, subject_id, topic_id, exam_id").eq("is_published", true).order("created_at", { ascending: false }).limit(500),
-    supabase.from("study_session_materials").select("study_session_id, material_id, material:materials(title, material_type)").in("study_session_id", sessionIds),
+    supabase.from("study_session_materials").select("study_session_id, material_id, material:materials(title, material_type, url, storage_path)").in("study_session_id", sessionIds),
     supabase.from("study_session_questions").select("study_session_id, question_id, question:questions(statement)").in("study_session_id", sessionIds),
   ]);
 
@@ -248,7 +248,7 @@ async function PlanoEstudosContent({
                         sessionId={session.id}
                         activityType={session.activity_type ?? "general"}
                         materials={(availableMaterials ?? []).filter((item) =>
-                          (!session.subject_id || !item.subject_id || item.subject_id === session.subject_id) &&
+                          (!session.subject_id || item.subject_id === session.subject_id || (!item.subject_id && !item.topic_id)) &&
                           (!session.topic_id || !item.topic_id || item.topic_id === session.topic_id),
                         ).map((item) => ({ id: item.id, title: item.title, material_type: item.material_type }))}
                         questions={(availableQuestions ?? []).filter((item) =>
