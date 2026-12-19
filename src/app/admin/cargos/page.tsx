@@ -225,11 +225,6 @@ async function CargosContent({
                   <span>{position.title}</span>
                   <span className="text-sm text-blue-700">Editar <span aria-hidden="true">⌄</span></span>
                 </summary>
-                {params.cargo === position.id && params.resultado && messages[params.resultado] && (
-                  <p role={params.resultado === "salvo" ? "status" : "alert"} className={`my-3 rounded-xl p-3 text-sm ${params.resultado === "salvo" ? "bg-green-50 text-green-800" : "bg-red-50 text-red-800"}`}>
-                    {messages[params.resultado]}
-                  </p>
-                )}
                 <form action={savePosition} className="mt-3 grid gap-3 rounded-xl bg-slate-50 p-4 md:grid-cols-2">
                   <input type="hidden" name="id" value={position.id} />
                   <label className="text-sm text-slate-700">Concurso
@@ -265,6 +260,11 @@ async function CargosContent({
                   </button>
                 </form>
               </details>
+              {params.cargo === position.id && params.resultado && messages[params.resultado] && (
+                <p role={params.resultado === "salvo" ? "status" : "alert"} className={`mt-3 rounded-xl p-3 text-sm ${params.resultado === "salvo" ? "bg-green-50 text-green-800" : "bg-red-50 text-red-800"}`}>
+                  {messages[params.resultado]}
+                </p>
+              )}
             ))}
           </div>
         </div>
