@@ -40,11 +40,20 @@ export default function PastExamForm({ action, exams, positions, selected }: Pro
     const formData = new FormData(form);
     const fileEntry = formData.get("file");
     const file = fileEntry instanceof File && fileEntry.size > 0 ? fileEntry : null;
+    const yearText = String(formData.get("year") ?? "").trim();
+    const year = Number(yearText);
+
+    if (!/^\\d{4}$/.test(yearText) || !Number.isInteger(year) || year < 1900 || year > 2100) {
+      setStatus("Informe um ano válido entre 1900 e 2100.");
+      return;
+    }
 
     if (file) {
-      const validPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-      if (!validPdf || file.size > MAX_FILE_SIZE) {
-        setStatus("Arquivo inválido. Envie um PDF de até 50 MB.");
+      const validPdfType = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+      const header = await file.slice(0, 1024).text();
+      const hasPdfHeader = header.includes("%PDF-");
+      if (!validPdfType || !hasPdfHeader || file.size > MAX_FILE_SIZE) {
+        setStatus("Arquivo inválido. Envie um PDF válido de até 50 MB.");
         return;
       }
 
