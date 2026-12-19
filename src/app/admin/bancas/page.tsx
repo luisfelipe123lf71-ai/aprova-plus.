@@ -146,7 +146,11 @@ async function BancasContent({
           {!error && (!data || data.length === 0) && <p className="text-sm text-slate-600">Nenhuma banca cadastrada.</p>}
           <div className="space-y-4">
             {((data ?? []) as Board[]).map((board) => (
-              <form key={board.id} action={saveBoard} className="grid gap-3 border-t border-slate-200 pt-4 md:grid-cols-4">
+              <details key={board.id} className="border-t border-slate-200 pt-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg p-2 font-semibold text-blue-950 hover:bg-slate-50">
+                  <span>${board.name}</span><span className="text-sm text-blue-700">Editar ⌄</span>
+                </summary>
+                <form action={saveBoard} className="mt-3 grid gap-3 rounded-xl bg-slate-50 p-4 md:grid-cols-4">
                 <input type="hidden" name="id" value={board.id} />
                 <label className="text-sm text-slate-700">Nome
                   <input name="name" required maxLength={200} defaultValue={board.name} className="mt-1 w-full rounded-lg border border-slate-300 p-2" />
@@ -158,7 +162,8 @@ async function BancasContent({
                   <textarea name="description" maxLength={2000} rows={2} defaultValue={board.description ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 p-2" />
                 </label>
                 <div className="flex items-end"><button className="w-full rounded-lg bg-blue-950 px-4 py-2 font-semibold text-white">Salvar edição</button></div>
-              </form>
+                </form>
+              </details>
             ))}
           </div>
         </div>
