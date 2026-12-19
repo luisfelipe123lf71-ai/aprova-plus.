@@ -22,7 +22,7 @@ type Result = {
 
 const difficultyLabels = { easy: "Fácil", medium: "Média", hard: "Difícil" };
 
-function QuestionCard({ question }: { question: PracticeQuestion }) {
+function QuestionCard({ question, studySessionId }: { question: PracticeQuestion; studySessionId?: string }) {
   const [selectedId, setSelectedId] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
@@ -35,7 +35,7 @@ function QuestionCard({ question }: { question: PracticeQuestion }) {
     const duration = Math.min(86400, Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
 
     startTransition(async () => {
-      const response = await submitQuestionAttempt(question.id, selectedId, duration);
+      const response = await submitQuestionAttempt(question.id, selectedId, duration, studySessionId);
       if (!response.ok) {
         setError(response.message);
         return;
@@ -134,10 +134,12 @@ export default function QuestionPractice({
   questions,
   subjects,
   showFilters = true,
+  studySessionId,
 }: {
   questions: PracticeQuestion[];
   subjects: Subject[];
   showFilters?: boolean;
+  studySessionId?: string;
 }) {
   const [subjectId, setSubjectId] = useState("all");
   const [search, setSearch] = useState("");
@@ -177,7 +179,7 @@ export default function QuestionPractice({
 
       {filteredQuestions.length ? (
         <div className="mt-4 space-y-4">
-          {filteredQuestions.map((question) => <QuestionCard key={question.id} question={question} />)}
+          {filteredQuestions.map((question) => <QuestionCard key={question.id} question={question} studySessionId={studySessionId} />)}
         </div>
       ) : (
         <p className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">
