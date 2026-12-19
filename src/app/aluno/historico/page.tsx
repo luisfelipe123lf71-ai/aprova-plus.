@@ -201,7 +201,8 @@ async function AlunoHistoricoContent() {
                         </p>
                         {subjectName && <p className="mt-2 text-xs font-semibold text-slate-500">{subjectName}</p>}
                         <p className="mt-3 text-sm text-slate-700">
-                          **Sua resposta:** {alternative ? `${alternative.label}) ${alternative.content}` : "Alternativa não disponível"}
+                          <strong>Sua resposta:</strong>{" "}
+                          {alternative ? `${alternative.label}) ${alternative.content}` : "Alternativa não disponível"}
                         </p>
                         {question?.explanation && (
                           <div className="mt-4 rounded-xl bg-blue-50 p-4">
