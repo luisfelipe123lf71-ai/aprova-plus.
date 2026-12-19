@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { ClearActionQuery } from "@/components/clear-action-query";
+import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
 
 function adminRedirect(path: string): never {
   redirect(path, "replace");
@@ -282,6 +283,23 @@ async function AdminConcursosContent({
     adminRedirect(`/admin/concursos?resultado=salvo&concurso=${encodeURIComponent(result.data.id)}#concurso-${result.data.id}`);
   }
 
+  async function deleteExam(formData: FormData) {
+    "use server";
+    const client = await createClient();
+    const { data, error } = await client.auth.getClaims();
+    if (error || !data?.claims) adminRedirect("/login");
+    if (data.claims.app_metadata?.role !== "admin") adminRedirect("/");
+
+    const id = String(formData.get("id") ?? "").trim();
+    if (!uuidPattern.test(id)) adminRedirect("/admin/concursos?resultado=dados-invalidos");
+
+    const { data: deleted, error: deleteError } = await client
+      .from("exams").delete().eq("id", id).select("id").maybeSingle();
+    if (deleteError) adminRedirect("/admin/concursos?resultado=erro-excluir");
+    if (!deleted) adminRedirect("/admin/concursos?resultado=nao-encontrado");
+    adminRedirect("/admin/concursos?resultado=excluido");
+  }
+
   const [
     { data: exams, error: examsError },
     { data: institutions, error: institutionsError },
@@ -327,6 +345,12 @@ async function AdminConcursosContent({
   }
 
   function examFeedback() {
+    if (result === "excluido") {
+      return <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">Concurso excluído com sucesso.</p>;
+    }
+    if (result === "erro-excluir") {
+      return <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Não foi possível excluir o concurso porque ele pode estar vinculado a cargos, questões ou provas anteriores.</p>;
+    }
     if (result === "salvo") {
       return <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">Concurso salvo com sucesso.</p>;
     }
@@ -536,6 +560,10 @@ async function AdminConcursosContent({
                       {examForm(row, index)}
                     </div>
                   </details>
+                  <form action={deleteExam} className="flex justify-end">
+                    <input type="hidden" name="id" value={id} />
+                    <ConfirmDeleteButton />
+                  </form>
                   {feedbackFor(id) && examFeedback()}
                 </div>
               );
