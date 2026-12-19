@@ -42,9 +42,18 @@ function VideoMaterial({ material }: { material: StudentMaterial }) {
   const [opened, setOpened] = useState(false);
 
   if (!material.hasFile) {
-    return (
+    return material.url ? (
+      <a
+        href={material.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-4 inline-block text-sm font-semibold text-blue-800 underline"
+      >
+        Assistir vídeo no site de origem
+      </a>
+    ) : (
       <p className="mt-4 text-sm text-amber-800">
-        Este vídeo ainda não possui um arquivo enviado.
+        Este vídeo ainda não possui um arquivo enviado ou link disponível.
       </p>
     );
   }
@@ -78,7 +87,16 @@ function DocumentMaterial({ material }: { material: StudentMaterial }) {
   const [opened, setOpened] = useState(false);
 
   if (!material.hasFile) {
-    return (
+    return material.url ? (
+      <a
+        href={material.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-4 inline-block text-sm font-semibold text-blue-800 underline"
+      >
+        Abrir livro digital
+      </a>
+    ) : (
       <p className="mt-4 text-sm text-amber-800">
         Este documento ainda não possui um arquivo enviado.
       </p>
@@ -138,7 +156,7 @@ function MaterialCard({ material }: { material: StudentMaterial }) {
         </div>
       </div>
 
-      {material.description && (
+      {material.description && material.materialType !== "article" && (
         <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-700">
           {material.description}
         </p>
