@@ -18,7 +18,7 @@ export type SessionQuestionOption = {
 
 export type LinkedMaterial = {
   material_id: string;
-  material: { title: string; material_type: string } | { title: string; material_type: string }[] | null;
+  material: { title: string; material_type: string; url: string | null; storage_path: string | null } | { title: string; material_type: string; url: string | null; storage_path: string | null }[] | null;
 };
 
 export type LinkedQuestion = {
@@ -88,7 +88,7 @@ export default function SessionContentManager({
                 const material = relation(link.material);
                 return (
                   <li key={link.material_id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-3">
-                    <span className="min-w-0 text-sm font-medium text-slate-800">{material?.title ?? "Material indisponível"}</span>
+                    <a href={material?.storage_path ? "/api/aluno/materiais/" + link.material_id + "/arquivo" : material?.url ?? "#"} target="_blank" rel="noopener noreferrer" className="min-w-0 text-sm font-semibold text-blue-800 underline">{material?.title ?? "Material indisponível"}</a>
                     <form action={detachStudyMaterial}>
                       <input type="hidden" name="plan_id" value={planId} />
                       <input type="hidden" name="session_id" value={sessionId} />
