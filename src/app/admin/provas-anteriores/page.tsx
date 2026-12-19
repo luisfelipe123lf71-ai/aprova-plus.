@@ -7,6 +7,10 @@ import PastExamForm from "./past-exam-form";
 import { ClearActionQuery } from "@/components/clear-action-query";
 import ConfirmDeleteButton from "@/components/admin/confirm-delete-button";
 
+function adminRedirect(path: string): never {
+  redirect(path, "replace");
+}
+
 type Exam = { id: string; title: string; board_id: string | null };
 type Position = { id: string; exam_id: string; title: string };
 type PastExam = {
@@ -43,8 +47,8 @@ async function PastExamsContent({
   await connection();
   const supabase = await createClient();
   const { data: authData, error: authError } = await supabase.auth.getClaims();
-  if (authError || !authData?.claims) redirect("/login");
-  if (authData.claims.app_metadata?.role !== "admin") redirect("/");
+  if (authError || !authData?.claims) adminRedirect("/login");
+  if (authData.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
   const params = await searchParams;
   const [
@@ -63,8 +67,8 @@ async function PastExamsContent({
     "use server";
     const client = await createClient();
     const { data, error } = await client.auth.getClaims();
-    if (error || !data?.claims) redirect("/login");
-    if (data.claims.app_metadata?.role !== "admin") redirect("/");
+    if (error || !data?.claims) adminRedirect("/login");
+    if (data.claims.app_metadata?.role !== "admin") adminRedirect("/");
 
     const id = String(formData.get("id") ?? "").trim();
     const examId = String(formData.get("exam_id") ?? "").trim();
@@ -96,14 +100,14 @@ async function PastExamsContent({
       (uploadedPath && (!uploadedPath.startsWith("past-exams/") || uploadedPath.length > 500))
     ) {
       await cleanupUploadedFile();
-      redirect(`/admin/provas-anteriores?resultado=dados-invalidos${editQuery}`);
+      adminRedirect(`/admin/provas-anteriores?resultado=dados-invalidos${editQuery}`);
     }
 
     const { data: exam, error: examError } = await client.from("exams")
       .select("id").eq("id", examId).maybeSingle();
     if (examError || !exam) {
       await cleanupUploadedFile();
-      redirect(`/admin/provas-anteriores?resultado=concurso-invalido${editQuery}`);
+      adminRedirect(`/admin/provas-anteriores?resultado=concurso-invalido${editQuery}`);
     }
 
     if (positionId) {
@@ -111,7 +115,7 @@ async function PastExamsContent({
         .select("id").eq("id", positionId).eq("exam_id", examId).maybeSingle();
       if (positionError || !position) {
         await cleanupUploadedFile();
-        redirect(`/admin/provas-anteriores?resultado=cargo-invalido${editQuery}`);
+        adminRedirect(`/admin/provas-anteriores?resultado=cargo-invalido${editQuery}`);
       }
     }
 
@@ -121,12 +125,12 @@ async function PastExamsContent({
         .select("pdf_storage_path").eq("id", id).maybeSingle();
       if (existingError || !existing) {
         await cleanupUploadedFile();
-        redirect("/admin/provas-anteriores?resultado=nao-encontrado");
+        adminRedirect("/admin/provas-anteriores?resultado=nao-encontrado");
       }
       oldStoragePath = existing.pdf_storage_path;
     }
     if (!uploadedPath && !oldStoragePath) {
-      redirect(`/admin/provas-anteriores?resultado=arquivo-obrigatorio${editQuery}`);
+      adminRedirect(`/admin/provas-anteriores?resultado=arquivo-obrigatorio${editQuery}`);
     }
     if (uploadedPath) {
       const { data: uploadedFile, error: verifyError } = await client.storage
@@ -134,7 +138,7 @@ async function PastExamsContent({
       const header = uploadedFile ? await uploadedFile.slice(0, 1024).text() : "";
       if (verifyError || !uploadedFile || !header.includes("%PDF-")) {
         await cleanupUploadedFile();
-        redirect(`/admin/provas-anteriores?resultado=erro-upload${editQuery}`);
+        adminRedirect(`/admin/provas-anteriores?resultado=erro-upload${editQuery}`);
       }
     }
 
@@ -154,40 +158,40 @@ async function PastExamsContent({
         .update(values).eq("id", id).select("id").maybeSingle();
       if (updateError || !updated) {
         await cleanupUploadedFile();
-        redirect(`/admin/provas-anteriores?resultado=erro${editQuery}`);
+        adminRedirect(`/admin/provas-anteriores?resultado=erro${editQuery}`);
       }
     } else {
       const { error: insertError } = await client.from("past_exams").insert(values);
       if (insertError) {
         await cleanupUploadedFile();
-        redirect("/admin/provas-anteriores?resultado=erro");
+        adminRedirect("/admin/provas-anteriores?resultado=erro");
       }
     }
 
     if (uploadedPath && oldStoragePath && oldStoragePath !== uploadedPath) {
       await client.storage.from(BUCKET).remove([oldStoragePath]);
     }
-    redirect("/admin/provas-anteriores?resultado=salvo");
+    adminRedirect("/admin/provas-anteriores?resultado=salvo");
   }
 
   async function deletePastExam(formData: FormData) {
     "use server";
     const client = await createClient();
     const { data, error } = await client.auth.getClaims();
-    if (error || !data?.claims) redirect("/login");
-    if (data.claims.app_metadata?.role !== "admin") redirect("/");
+    if (error || !data?.claims) adminRedirect("/login");
+    if (data.claims.app_metadata?.role !== "admin") adminRedirect("/");
     const id = String(formData.get("id") ?? "").trim();
-    if (!uuidPattern.test(id)) redirect("/admin/provas-anteriores?resultado=dados-invalidos");
+    if (!uuidPattern.test(id)) adminRedirect("/admin/provas-anteriores?resultado=dados-invalidos");
     const { data: existing, error: readError } = await client.from("past_exams")
       .select("pdf_storage_path").eq("id", id).maybeSingle();
-    if (readError || !existing) redirect("/admin/provas-anteriores?resultado=nao-encontrado");
+    if (readError || !existing) adminRedirect("/admin/provas-anteriores?resultado=nao-encontrado");
     const { data: deleted, error: deleteError } = await client.from("past_exams")
       .delete().eq("id", id).select("id").maybeSingle();
-    if (deleteError || !deleted) redirect("/admin/provas-anteriores?resultado=erro-excluir");
+    if (deleteError || !deleted) adminRedirect("/admin/provas-anteriores?resultado=erro-excluir");
     if (existing.pdf_storage_path) {
       await client.storage.from(BUCKET).remove([existing.pdf_storage_path]);
     }
-    redirect("/admin/provas-anteriores?resultado=excluido");
+    adminRedirect("/admin/provas-anteriores?resultado=excluido");
   }
 
   const examRows = (exams ?? []) as Exam[];
