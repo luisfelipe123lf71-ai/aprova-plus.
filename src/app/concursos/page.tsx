@@ -13,6 +13,12 @@ const statusLabels: Record<string, string> = {
   suspended: "Suspenso",
 };
 
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Manaus",
+  }).format(new Date(value));
+}
+
 export default async function ConcursosPage() {
   const supabase = await createClient();
 
@@ -61,14 +67,20 @@ export default async function ConcursosPage() {
                 </h2>
                 {exam.registration_ends_at && (
                   <p className="mt-3 text-sm text-slate-600">
-                    Inscrições até: {new Date(exam.registration_ends_at).toLocaleDateString("pt-BR")}
+                    Inscrições até: {formatDate(exam.registration_ends_at)}
                   </p>
                 )}
                 {exam.exam_date && (
                   <p className="mt-1 text-sm text-slate-600">
-                    Prova: {new Date(exam.exam_date).toLocaleDateString("pt-BR")}
+                    Prova: {formatDate(exam.exam_date)}
                   </p>
                 )}
+                <Link
+                  href={`/concursos/${exam.id}`}
+                  className="mt-5 inline-flex rounded-lg bg-blue-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800"
+                >
+                  Ver detalhes
+                </Link>
               </article>
             ))}
           </div>
