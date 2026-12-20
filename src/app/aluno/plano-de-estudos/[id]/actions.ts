@@ -113,14 +113,14 @@ export async function saveStudySession(formData: FormData) {
     const now = new Date().toISOString();
     const previousStatus = existing.status ?? (existing.completed_at ? "completed" : existing.started_at ? "in_progress" : "pending");
     const startedAt = status === "completed"
-      ? (previousStatus === "completed" ? existing.started_at ?? now : existing.started_at ?? now)
+      ? (existing.started_at ?? now)
       : status === "in_progress"
         ? (previousStatus === "in_progress" ? existing.started_at ?? now : now)
         : null;
     const durationMinutes = status === "completed"
       ? (previousStatus === "completed" && typeof existing.duration_minutes === "number"
         ? existing.duration_minutes
-        : Math.max(0, Math.round((Date.parse(now) - Date.parse(startedAt ?? now)) / 60000)))
+        : Math.max(0, Math.round(((previousStatus === "completed" ? Date.parse(existing.completed_at ?? now) : Date.parse(now)) - Date.parse(startedAt ?? now)) / 60000)))
       : null;
     const timestamps = {
       started_at: startedAt,
