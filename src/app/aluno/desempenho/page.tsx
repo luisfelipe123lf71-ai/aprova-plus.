@@ -141,11 +141,19 @@ async function AlunoDesempenhoContent({ searchParams }: { searchParams: Promise<
     const { data: filteredQuestions } = await questionsQuery.limit(10000);
     filteredQuestionIds = (filteredQuestions ?? []).map((question) => question.id);
   }
-  let filteredSessionIds: string[] | null = null;
   if (selectedPlanId) {
     const { data: filteredSessions } = await supabase.from("study_sessions").select("id")
       .eq("user_id", userId).eq("study_plan_id", selectedPlanId);
-    filteredSessionIds = (filteredSessions ?? []).map((session) => session.id);
+    const sessionIds = (filteredSessions ?? []).map((session) => session.id);
+    let planQuestionIds: string[] = [];
+    if (sessionIds.length) {
+      const { data: sessionQuestions } = await supabase.from("study_session_questions")
+        .select("question_id").in("study_session_id", sessionIds);
+      planQuestionIds = [...new Set((sessionQuestions ?? []).map((item) => item.question_id))];
+    }
+    filteredQuestionIds = filteredQuestionIds === null
+      ? planQuestionIds
+      : filteredQuestionIds.filter((id) => planQuestionIds.includes(id));
   }
   const questionIds = new Set<string>();
   const attemptResults: { question_id: string; is_correct: boolean | null }[] = [];
@@ -167,10 +175,7 @@ async function AlunoDesempenhoContent({ searchParams }: { searchParams: Promise<
       if (!filteredQuestionIds.length) attemptsQuery = attemptsQuery.eq("question_id", "00000000-0000-0000-0000-000000000000");
       else attemptsQuery = attemptsQuery.in("question_id", filteredQuestionIds);
     }
-    if (filteredSessionIds) {
-      if (!filteredSessionIds.length) attemptsQuery = attemptsQuery.eq("study_session_id", "00000000-0000-0000-0000-000000000000");
-      else attemptsQuery = attemptsQuery.in("study_session_id", filteredSessionIds);
-    }
+
     const { data, error } = await attemptsQuery.order("answered_at", { ascending: true })
       .order("id", { ascending: true }).range(offset, offset + PAGE_SIZE - 1);
     if (error) { attemptsError = error.message; break; }
