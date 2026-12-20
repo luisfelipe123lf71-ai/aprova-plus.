@@ -89,8 +89,22 @@ async function AlunoHistoricoContent({ searchParams }: { searchParams: Promise<P
   const subjectIds = [...new Set([...questionMap.values()].map((item) => item.subject_id).filter((id): id is string => Boolean(id)))];
   const { data: relatedSubjects } = subjectIds.length ? await supabase.from("subjects").select("id, name").in("id", subjectIds) : { data: [] as Subject[] };
   const subjectMap = new Map(((relatedSubjects ?? []) as Subject[]).map((item) => [item.id, item.name]));
-  const correct = rows.filter((item) => item.is_correct === true).length;
-  const incorrect = rows.filter((item) => item.is_correct === false).length;
+  // As estatísticas consideram todos os registros que correspondem aos filtros,
+  // e não apenas os 20 itens da página atual.
+  let correctStatsQuery = supabase.from("question_attempts")
+    .select("id", { count: "exact", head: true }).eq("user_id", userId).eq("is_correct", true);
+  let incorrectStatsQuery = supabase.from("question_attempts")
+    .select("id", { count: "exact", head: true }).eq("user_id", userId).eq("is_correct", false);
+  for (const statsQuery of [correctStatsQuery, incorrectStatsQuery]) {
+    if (noMatches) statsQuery.eq("question_id", "00000000-0000-0000-0000-000000000000");
+    else if (matchingIds) statsQuery.in("question_id", matchingIds);
+  }
+  const [correctStats, incorrectStats] = await Promise.all([
+    correctStatsQuery,
+    incorrectStatsQuery,
+  ]);
+  const correct = correctStats.count ?? 0;
+  const incorrect = incorrectStats.count ?? 0;
   const evaluated = correct + incorrect;
   const rate = evaluated ? Math.round(correct / evaluated * 100) : 0;
 
@@ -115,9 +129,9 @@ async function AlunoHistoricoContent({ searchParams }: { searchParams: Promise<P
           {(questionsResult.error || alternativesResult.error || matchingQuestions.error) && <p role="status" className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Algumas informações complementares não puderam ser carregadas.</p>}
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <article className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-sm font-semibold text-slate-500">Registros encontrados</p><p className="mt-2 text-3xl font-extrabold text-blue-950">{total.toLocaleString("pt-BR")}</p></article>
-            <article className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-sm font-semibold text-slate-500">Acertos nesta página</p><p className="mt-2 text-3xl font-extrabold text-emerald-700">{correct}</p></article>
-            <article className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-sm font-semibold text-slate-500">Erros nesta página</p><p className="mt-2 text-3xl font-extrabold text-red-700">{incorrect}</p></article>
-            <article className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-sm font-semibold text-slate-500">Aproveitamento da página</p><p className="mt-2 text-3xl font-extrabold text-blue-950">{rate}%</p></article>
+            <article className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-sm font-semibold text-slate-500">Acertos encontrados</p><p className="mt-2 text-3xl font-extrabold text-emerald-700">{correct}</p></article>
+            <article className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-sm font-semibold text-slate-500">Erros encontrados</p><p className="mt-2 text-3xl font-extrabold text-red-700">{incorrect}</p></article>
+            <article className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-sm font-semibold text-slate-500">Aproveitamento dos resultados</p><p className="mt-2 text-3xl font-extrabold text-blue-950">{rate}%</p></article>
           </div>
           <section className="mt-10">
             <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-2xl font-extrabold text-blue-950">Tentativas anteriores</h2><p className="mt-1 text-sm text-slate-500">Página {safePage} de {totalPages} · {rows.length} registros exibidos</p></div></div>
