@@ -81,7 +81,7 @@ async function StudentPlanContent({ params }: { params: Promise<{ id: string }> 
         </section>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-          <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-xl font-extrabold text-blue-950">Meta semanal</h2><p className="mt-1 text-sm text-slate-500">Tempo total registrado nas atividades concluídas deste plano.</p></div>{goal ? <span className="text-sm font-bold text-blue-800">{percent}%</span> : null}</div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-xl font-extrabold text-blue-950">Meta semanal</h2><p className="mt-1 text-sm text-slate-500">Tempo registrado nas atividades concluídas nesta semana.</p></div>{goal ? <span className="text-sm font-bold text-blue-800">{percent}%</span> : null}</div>
           {goal ? <><div className="mt-4 flex items-end justify-between gap-3"><strong className="text-2xl text-blue-950">{minutes(weeklyStudiedMinutes)}</strong><span className="text-sm text-slate-500">Meta: {minutes(goal)}</span></div><div className="mt-3 h-3 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? 0} aria-label="Progresso em relação à meta semanal"><div className="h-full rounded-full bg-emerald-600" style={{ width: `${percent}%` }} /></div><p className="mt-2 text-sm text-slate-600">{minutes(Math.max(0, goal - weeklyStudiedMinutes))} para alcançar a meta desta semana.</p></> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Este plano ainda não tem uma meta semanal definida. Você pode configurá-la em Gerenciar plano.</p>}
         </section>
 
