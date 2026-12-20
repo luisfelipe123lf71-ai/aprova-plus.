@@ -296,22 +296,72 @@ export async function startStudySession(formData: FormData) {
   if (!uuidPattern.test(planId) || !uuidPattern.test(sessionId)) redirect("/aluno#planos");
 
   const { data: session, error: sessionError } = await supabase.from("study_sessions")
-    .select("id, status, started_at, completed_at")
+    .select("id, status, started_at, completed_at, paused_at")
     .eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).maybeSingle();
   if (sessionError || !session) redirect("/aluno#planos");
-  if (session.status === "cancelled") {
-    redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=atividade-cancelada`);
-  }
-  if (session.completed_at || session.status === "completed") {
+  if (session.status === "cancelled") redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=atividade-cancelada`);
+  if (session.completed_at || session.status === "completed" || session.started_at || session.paused_at) {
     redirect(`/aluno/plano-de-estudos/${planId}/atividade/${sessionId}`);
   }
 
   const { error } = await supabase.from("study_sessions").update({
     status: "in_progress",
-    started_at: session.started_at ?? new Date().toISOString(),
-  }).eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId);
+    started_at: new Date().toISOString(),
+    paused_at: null,
+  }).eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).is("started_at", null).is("paused_at", null);
   if (error) redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=iniciar`);
   redirect(`/aluno/plano-de-estudos/${planId}/atividade/${sessionId}`);
+}
+
+export async function pauseStudySession(formData: FormData) {
+  const { supabase, userId } = await getStudent();
+  const planId = String(formData.get("plan_id") ?? "").trim();
+  const sessionId = String(formData.get("session_id") ?? "").trim();
+  if (!uuidPattern.test(planId) || !uuidPattern.test(sessionId)) redirect("/aluno#planos");
+
+  const { data: session, error: sessionError } = await supabase.from("study_sessions")
+    .select("id, status, started_at, duration_seconds, completed_at")
+    .eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).maybeSingle();
+  const activityUrl = `/aluno/plano-de-estudos/${planId}/atividade/${sessionId}`;
+  if (sessionError || !session) redirect("/aluno#planos");
+  if (session.status !== "in_progress" || !session.started_at || session.completed_at) redirect(activityUrl);
+
+  const startedAt = Date.parse(session.started_at);
+  if (!Number.isFinite(startedAt)) redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=tempo-invalido`);
+  const now = new Date();
+  const segmentSeconds = Math.max(0, Math.floor((now.getTime() - startedAt) / 1000));
+  const { data: updated, error } = await supabase.from("study_sessions").update({
+    duration_seconds: Math.max(0, session.duration_seconds ?? 0) + segmentSeconds,
+    started_at: null,
+    paused_at: now.toISOString(),
+  }).eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId)
+    .eq("status", "in_progress").eq("started_at", session.started_at).is("completed_at", null)
+    .select("id").maybeSingle();
+  if (error || !updated) redirect(`${activityUrl}?erro=pausar`);
+  redirect(activityUrl);
+}
+
+export async function resumeStudySession(formData: FormData) {
+  const { supabase, userId } = await getStudent();
+  const planId = String(formData.get("plan_id") ?? "").trim();
+  const sessionId = String(formData.get("session_id") ?? "").trim();
+  if (!uuidPattern.test(planId) || !uuidPattern.test(sessionId)) redirect("/aluno#planos");
+
+  const { data: session, error: sessionError } = await supabase.from("study_sessions")
+    .select("id, status, paused_at, completed_at")
+    .eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).maybeSingle();
+  const activityUrl = `/aluno/plano-de-estudos/${planId}/atividade/${sessionId}`;
+  if (sessionError || !session) redirect("/aluno#planos");
+  if (session.status !== "in_progress" || !session.paused_at || session.completed_at) redirect(activityUrl);
+
+  const { data: updated, error } = await supabase.from("study_sessions").update({
+    started_at: new Date().toISOString(),
+    paused_at: null,
+  }).eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId)
+    .eq("status", "in_progress").eq("paused_at", session.paused_at).is("started_at", null)
+    .select("id").maybeSingle();
+  if (error || !updated) redirect(`${activityUrl}?erro=retomar`);
+  redirect(activityUrl);
 }
 
 export async function completeStudySession(formData: FormData) {
@@ -321,48 +371,40 @@ export async function completeStudySession(formData: FormData) {
   if (!uuidPattern.test(planId) || !uuidPattern.test(sessionId)) redirect("/aluno#planos");
 
   const { data: session, error: sessionError } = await supabase.from("study_sessions")
-    .select("id, status, started_at, completed_at")
+    .select("id, status, started_at, paused_at, completed_at, duration_seconds")
     .eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).maybeSingle();
-
   if (sessionError || !session) redirect("/aluno#planos");
   const activityUrl = `/aluno/plano-de-estudos/${planId}/atividade/${sessionId}`;
-
-  if (session.status === "cancelled") redirect(activityUrl);
-  if (session.completed_at || session.status === "completed") redirect(activityUrl);
-  if (session.status !== "in_progress" || !session.started_at) {
+  if (session.status === "cancelled" || session.completed_at || session.status === "completed") redirect(activityUrl);
+  if (session.status !== "in_progress" || (!session.started_at && !session.paused_at)) {
     redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=atividade-nao-iniciada`);
   }
 
-  const startedAt = Date.parse(session.started_at);
-  if (!Number.isFinite(startedAt)) {
-    redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=tempo-invalido`);
+  let elapsedSeconds = Math.max(0, session.duration_seconds ?? 0);
+  if (session.started_at) {
+    const startedAt = Date.parse(session.started_at);
+    if (!Number.isFinite(startedAt)) redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=tempo-invalido`);
+    elapsedSeconds += Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
   }
-
-  const completedAt = new Date();
-  const elapsedSeconds = Math.max(0, Math.floor((completedAt.getTime() - startedAt) / 1000));
+  const completedAt = new Date().toISOString();
   const durationMinutes = Math.round(elapsedSeconds / 60);
-
-  const { data: updated, error: updateError } = await supabase.from("study_sessions")
-    .update({
-      status: "completed",
-      completed_at: completedAt.toISOString(),
-      duration_minutes: durationMinutes,
-    })
-    .eq("id", sessionId)
-    .eq("study_plan_id", planId)
-    .eq("user_id", userId)
-    .eq("status", "in_progress")
-    .is("completed_at", null)
-    .select("id")
-    .maybeSingle();
+  let update = supabase.from("study_sessions").update({
+    status: "completed", completed_at: completedAt,
+    duration_seconds: elapsedSeconds, duration_minutes: durationMinutes,
+    started_at: null, paused_at: null,
+  }).eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId)
+    .eq("status", "in_progress").is("completed_at", null);
+  update = session.started_at
+    ? update.eq("started_at", session.started_at)
+    : update.is("started_at", null).eq("paused_at", session.paused_at);
+  const { data: updated, error: updateError } = await update.select("id").maybeSingle();
 
   if (updateError || !updated) {
     const { data: latest } = await supabase.from("study_sessions")
-      .select("status, completed_at")
-      .eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).maybeSingle();
+      .select("status, completed_at").eq("id", sessionId)
+      .eq("study_plan_id", planId).eq("user_id", userId).maybeSingle();
     if (latest?.completed_at || latest?.status === "completed") redirect(activityUrl);
     redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=concluir`);
   }
-
   redirect(activityUrl);
 }
