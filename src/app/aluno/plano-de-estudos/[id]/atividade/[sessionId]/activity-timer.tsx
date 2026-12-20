@@ -73,6 +73,7 @@ export default function ActivityTimer({
     const handlePopState = () => sendAutomaticPause();
     const handleVisibility = () => {
       if (document.visibilityState === "hidden") sendAutomaticPause();
+      else if (document.visibilityState === "visible" && pauseSent.current) router.refresh();
     };
     const handlePageShow = () => {
       if (pauseSent.current) router.refresh();
