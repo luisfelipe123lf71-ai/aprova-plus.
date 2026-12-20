@@ -99,6 +99,13 @@ async function AlunoHistoricoContent({ searchParams }: { searchParams: Promise<P
     if (noMatches) statsQuery.eq("question_id", "00000000-0000-0000-0000-000000000000");
     else if (matchingIds) statsQuery.in("question_id", matchingIds);
   }
+  // Os cartões de estatísticas acompanham também o filtro de resultado.
+  if (resultFilter === "incorrect" || resultFilter === "ungraded") {
+    correctStatsQuery.eq("is_correct", resultFilter === "ungraded" ? null : false);
+  }
+  if (resultFilter === "correct" || resultFilter === "ungraded") {
+    incorrectStatsQuery.eq("is_correct", resultFilter === "ungraded" ? null : true);
+  }
   const [correctStats, incorrectStats] = await Promise.all([
     correctStatsQuery,
     incorrectStatsQuery,
