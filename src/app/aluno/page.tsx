@@ -159,7 +159,7 @@ async function AlunoContent() {
           <nav aria-label="Navegação principal" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-semibold text-slate-600">
             <a href="#inicio" className="hover:text-blue-900">Início</a>
             <a href="#planos" className="hover:text-blue-900">Meus planos</a>
-            <a href="#atividades" className="hover:text-blue-900">Agenda</a>
+            <Link href="/aluno/agenda" className="hover:text-blue-900">Agenda</Link>
             <Link href="/aluno/desempenho" className="hover:text-blue-900">Desempenho</Link>
             <Link href="/concursos" className="hover:text-blue-900">Concursos</Link>
           </nav>
@@ -247,7 +247,7 @@ async function AlunoContent() {
                       <span>{percentage}% concluído</span>
                       <span>{formatMinutes(Math.max(0, goal - realized))} restantes</span>
                     </div>
-                    <Link href={`/aluno/plano-de-estudos/${plan.id}`} className="mt-4 inline-flex min-h-10 items-center text-sm font-bold text-blue-800 underline">Abrir plano</Link>
+                    <Link href={`/aluno/plano/${plan.id}`} className="mt-4 inline-flex min-h-10 items-center text-sm font-bold text-blue-800 underline">Abrir plano</Link>
                   </article>
                 );
               })}
@@ -385,7 +385,7 @@ async function AlunoContent() {
                     </div>
                     <h3 className="mt-4 break-words text-lg font-extrabold text-blue-950">{title ?? `Plano de estudo ${index + 1}`}</h3>
                     <p className="mt-2 min-h-10 break-words text-sm text-slate-600">{examTitle ? `Concurso: ${examTitle}` : "Sem concurso associado"}</p>
-                    <Link href={planId ? `/aluno/plano-de-estudos/${planId}` : "/aluno#planos"} className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-950 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2">Gerenciar plano <span aria-hidden="true" className="ml-2">→</span></Link>
+                    <Link href={planId ? `/aluno/plano/${planId}` : "/aluno#planos"} className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-950 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2">Começar a estudar <span aria-hidden="true" className="ml-2">→</span></Link>
                   </article>
                 );
               })}
