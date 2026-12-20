@@ -36,7 +36,59 @@ async function PlanoVisaoContent({ params }: { params: Promise<{ id: string }> }
   const activeSessions = all.filter((s) => s.status !== "cancelled");
   const completed = activeSessions.filter((s) => Boolean(s.completed_at) || s.status === "completed");
   const pending = activeSessions.filter((s) => !s.completed_at && s.status !== "completed");
-  const nextSession = pending.find((s) => s.status === "in_progress") ?? pending[0] ?? null;
+  const sessionIds = activeSessions.map((session) => session.id);
+  const { data: attempts, error: attemptsError } = sessionIds.length
+    ? await supabase.from("question_attempts").select("study_session_id,is_correct")
+        .eq("user_id", userId).in("study_session_id", sessionIds)
+    : { data: [], error: null };
+  const now = Date.now();
+  const orderedPending = [...pending].sort((a, b) => {
+    const aTime = a.planned_for ? Date.parse(a.planned_for) : Number.POSITIVE_INFINITY;
+    const bTime = b.planned_for ? Date.parse(b.planned_for) : Number.POSITIVE_INFINITY;
+    return aTime - bTime;
+  });
+  const overdue = orderedPending.filter((session) =>
+    session.status !== "in_progress" && Boolean(session.planned_for) &&
+    Number.isFinite(Date.parse(session.planned_for as string)) &&
+    Date.parse(session.planned_for as string) < now,
+  );
+  const inProgress = orderedPending.find((session) => session.status === "in_progress") ?? null;
+  const subjectPerformance = new Map<string, { answered: number; correct: number }>();
+  const sessionSubject = new Map(activeSessions.map((session) => [session.id, session.subject_id]));
+  for (const attempt of attempts ?? []) {
+    if (attempt.is_correct === null || !attempt.study_session_id) continue;
+    const subjectId = sessionSubject.get(attempt.study_session_id);
+    if (!subjectId) continue;
+    const current = subjectPerformance.get(subjectId) ?? { answered: 0, correct: 0 };
+    current.answered += 1;
+    if (attempt.is_correct) current.correct += 1;
+    subjectPerformance.set(subjectId, current);
+  }
+  const weakestSubject = [...subjectPerformance.entries()]
+    .filter(([, result]) => result.answered >= 5)
+    .map(([subjectId, result]) => ({ subjectId, accuracy: result.correct / result.answered, answered: result.answered }))
+    .filter((result) => result.accuracy < 0.7)
+    .sort((a, b) => a.accuracy - b.accuracy || b.answered - a.answered)[0] ?? null;
+  const reinforcementSession = weakestSubject
+    ? orderedPending.find((session) => session.subject_id === weakestSubject.subjectId) ?? null
+    : null;
+  const nextSession = overdue[0] ?? inProgress ?? reinforcementSession ?? orderedPending[0] ?? null;
+  const nextReason = !nextSession
+    ? "Seu cronograma não tem atividades pendentes. Você pode adicionar novas sessões ou revisar seu desempenho."
+    : overdue.includes(nextSession)
+      ? "Esta atividade está atrasada. Retomá-la ajuda a recuperar o cronograma."
+      : nextSession.status === "in_progress"
+        ? "Você já começou esta atividade. O melhor próximo passo é retomá-la e concluí-la."
+        : reinforcementSession?.id === nextSession.id && weakestSubject
+          ? `Esta disciplina tem ${Math.round(weakestSubject.accuracy * 100)}% de acertos em ${weakestSubject.answered} respostas avaliadas. Reforçá-la pode melhorar seu resultado.`
+          : "Esta é a próxima atividade prevista no seu cronograma.";
+  const nextReasonLabel = overdue.includes(nextSession as (typeof pending)[number])
+    ? "Prioridade: atividade atrasada"
+    : nextSession?.status === "in_progress"
+      ? "Prioridade: retomar atividade"
+      : reinforcementSession?.id === nextSession?.id
+        ? "Prioridade: reforço da disciplina"
+        : "Seguindo seu cronograma";
   const upcomingSessions = pending.slice(0, 8);
   const completedMinutes = completed.reduce((sum, s) => sum + (typeof s.duration_minutes === "number" && s.duration_minutes > 0 ? s.duration_minutes : 0), 0);
   const goal = typeof plan.weekly_goal_minutes === "number" ? plan.weekly_goal_minutes : 0;
@@ -54,6 +106,35 @@ async function PlanoVisaoContent({ params }: { params: Promise<{ id: string }> }
           <Link href={`/aluno/agenda?plan=${id}`} className="inline-flex min-h-12 items-center rounded-xl border border-white/40 px-5 py-3 font-bold text-white hover:bg-white/10">Ver agenda</Link>
         </div>
       </div>
+      <section className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-widest text-amber-700">Orientação de estudo</p>
+            <h2 className="mt-1 text-xl font-extrabold text-blue-950">Seu próximo passo</h2>
+          </div>
+          <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-900">{nextReasonLabel}</span>
+        </div>
+        {nextSession ? (() => {
+          const recommendedSubject = Array.isArray(nextSession.subject) ? nextSession.subject[0] : nextSession.subject;
+          const recommendedTopic = Array.isArray(nextSession.topic) ? nextSession.topic[0] : nextSession.topic;
+          const activityLabel = ({ general: "Estudo geral", reading: "Leitura", questions: "Questões", mock_exam: "Simulado", past_exam: "Prova anterior", mixed: "Atividade mista" } as Record<string, string>)[nextSession.activity_type ?? "general"] ?? "Estudo geral";
+          return (
+            <div className="mt-4 rounded-xl bg-slate-50 p-4">
+              <p className="font-bold text-blue-950">{recommendedSubject?.name ?? "Estudo livre"}{recommendedTopic?.name ? ` · ${recommendedTopic.name}` : ""}</p>
+              <p className="mt-1 text-sm text-slate-600">{activityLabel} · {dateLabel(nextSession.planned_for)}</p>
+              <p className="mt-3 text-sm leading-6 text-slate-700">{nextReason}</p>
+              <form action={startStudySession} className="mt-4">
+                <input type="hidden" name="plan_id" value={plan.id}/>
+                <input type="hidden" name="session_id" value={nextSession.id}/>
+                <button className="min-h-11 rounded-xl bg-blue-950 px-5 py-3 font-bold text-white hover:bg-blue-900">{nextSession.status === "in_progress" ? "Retomar atividade" : "Começar a estudar"}</button>
+              </form>
+            </div>
+          );
+        })() : (
+          <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-700">{nextReason}<br/><Link href={`/aluno/plano-de-estudos/${id}`} className="mt-2 inline-block font-bold text-blue-800 underline">Gerenciar cronograma</Link></p>
+        )}
+        {attemptsError && <p className="mt-3 text-xs text-amber-800">Não foi possível considerar o desempenho nas respostas; a recomendação segue a ordem do cronograma.</p>}
+      </section>
       {sessionsError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">Não foi possível carregar as atividades deste plano.</p>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <article className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-sm text-slate-500">Atividades concluídas</p><p className="mt-2 text-3xl font-extrabold text-blue-950">{completed.length}<span className="text-base font-semibold text-slate-500"> / {activeSessions.length}</span></p></article>
