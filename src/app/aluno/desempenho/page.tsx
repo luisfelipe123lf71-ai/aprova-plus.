@@ -96,15 +96,17 @@ function buildTrendPoints(
   return keys.map((key) => ({ label: label(key), value: values.get(key) ?? 0 }));
 }
 
-export default function AlunoDesempenhoPage() {
+type DesempenhoSearchParams = { plano?: string; concurso?: string; disciplina?: string; periodo?: string };
+
+export default function AlunoDesempenhoPage({ searchParams }: { searchParams: Promise<DesempenhoSearchParams> }) {
   return (
     <Suspense fallback={<main className="p-8">Carregando desempenho...</main>}>
-      <AlunoDesempenhoContent />
+      <AlunoDesempenhoContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function AlunoDesempenhoContent() {
+async function AlunoDesempenhoContent({ searchParams }: { searchParams: Promise<DesempenhoSearchParams> }) {
   await connection();
   const supabase = await createClient();
   const { data: authData, error: authError } = await supabase.auth.getClaims();
