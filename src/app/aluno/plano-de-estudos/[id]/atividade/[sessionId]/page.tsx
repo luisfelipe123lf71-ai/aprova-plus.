@@ -179,7 +179,7 @@ async function ExecutarAtividadeContent({
         </section>
       )}
 
-      {!isCompleted && !isCancelled && <p className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900">Ao responder às questões, seu desempenho será associado a esta atividade. A conclusão e o registro final do tempo serão tratados na próxima etapa.</p>}
+      {!isCompleted && !isCancelled && <p className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900">Ao responder às questões, seu desempenho será associado a esta atividade. Use o botão de conclusão quando terminar para salvar o tempo estudado e atualizar o progresso do plano.</p>}
     </section>
   </main>;
 }
