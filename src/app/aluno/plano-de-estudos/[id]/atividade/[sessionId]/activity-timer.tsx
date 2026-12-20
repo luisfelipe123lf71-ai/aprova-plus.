@@ -49,29 +49,24 @@ export default function ActivityTimer({
     if (pauseSent.current || isCompleted || isCancelled || !startedAt) return;
     pauseSent.current = true;
     const payload = JSON.stringify({ planId, sessionId });
-    // sendBeacon is designed for page dismissal and carries same-origin cookies.
-    // text/plain avoids a non-safelisted content type during browser shutdown.
-    // Send both mechanisms: fetch keepalive provides a normal authenticated
-    // request, while sendBeacon is a second delivery path during page teardown.
-    // The endpoint uses a conditional update, so duplicate arrivals cannot
-    // add the same active time twice.
-    const keepaliveRequest = fetch("/api/study-sessions/pause-on-exit", {
+    // Use one delivery path. Sending fetch and sendBeacon together creates
+    // competing requests for the same active segment and makes client/server
+    // state harder to reconcile. keepalive allows this request to survive
+    // navigation or page dismissal; the endpoint performs a conditional
+    // update so a retry cannot add the same segment twice.
+    void fetch("/api/study-sessions/pause-on-exit", {
       method: "POST",
       body: payload,
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
       keepalive: true,
       cache: "no-store",
-    }).catch(() => null);
-    const beaconQueued = navigator.sendBeacon(
-      "/api/study-sessions/pause-on-exit",
-      new Blob([payload], { type: "text/plain;charset=UTF-8" }),
-    );
-    if (!beaconQueued) {
-      void keepaliveRequest.then((response) => {
-        if (!response?.ok) pauseSent.current = false;
-      });
-    }
+    }).then((response) => {
+      if (!response.ok) pauseSent.current = false;
+      else router.refresh();
+    }).catch(() => {
+      pauseSent.current = false;
+    });
   }, [planId, sessionId, startedAt, isCompleted, isCancelled]);
 
   useEffect(() => {
@@ -80,11 +75,22 @@ export default function ActivityTimer({
     const handlePageHide = () => sendAutomaticPause();
     const handlePopState = () => sendAutomaticPause();
     const handleVisibility = () => {
-      if (document.visibilityState === "hidden") sendAutomaticPause();
-      else if (document.visibilityState === "visible" && pauseSent.current) router.refresh();
+      if (document.visibilityState === "hidden") {
+        sendAutomaticPause();
+      } else if (document.visibilityState === "visible") {
+        // Retry on return: a browser may freeze or discard a keepalive request
+        // while backgrounded. The server update is conditional/idempotent.
+        pauseSent.current = false;
+        sendAutomaticPause();
+        router.refresh();
+      }
     };
     const handlePageShow = () => {
-      if (pauseSent.current) router.refresh();
+      // A page restored from the back-forward cache can retain stale props.
+      // Retry the pause before trusting the displayed accumulated duration.
+      pauseSent.current = false;
+      sendAutomaticPause();
+      router.refresh();
     };
     const handleLinkNavigation = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
