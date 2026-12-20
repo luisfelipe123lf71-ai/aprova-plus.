@@ -61,7 +61,7 @@ export default function AdminQuestoesPage({
 async function AdminQuestoesContent({
   searchParams,
 }: {
-  searchParams: Promise<{ editar?: string; resultado?: string; codigo?: string }>;
+  searchParams: Promise<{ editar?: string; resultado?: string; codigo?: string; exam_id?: string; mock_exam_id?: string; past_exam_id?: string }>;
 }) {
   await connection();
   const supabase = await createClient();
