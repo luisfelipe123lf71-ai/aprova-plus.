@@ -376,7 +376,7 @@ export async function completeStudySession(formData: FormData) {
   if (!uuidPattern.test(planId) || !uuidPattern.test(sessionId)) redirect("/aluno#planos");
 
   const { data: session, error: sessionError } = await supabase.from("study_sessions")
-    .select("id, status, started_at, paused_at, completed_at, duration_seconds")
+    .select("id, status, started_at, paused_at, last_activity_at, completed_at, duration_seconds")
     .eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).maybeSingle();
   if (sessionError || !session) redirect("/aluno#planos");
   const activityUrl = `/aluno/plano-de-estudos/${planId}/atividade/${sessionId}`;
@@ -389,7 +389,10 @@ export async function completeStudySession(formData: FormData) {
   if (session.started_at) {
     const startedAt = Date.parse(session.started_at);
     if (!Number.isFinite(startedAt)) redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=tempo-invalido`);
-    elapsedSeconds += Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+    const lastActivityAt = session.last_activity_at ? Date.parse(session.last_activity_at) : Number.NaN;
+    const heartbeatIsStale = Number.isFinite(lastActivityAt) && Date.now() - lastActivityAt > 35_000;
+    const stoppedAt = heartbeatIsStale ? lastActivityAt : Date.now();
+    elapsedSeconds += Math.max(0, Math.floor((stoppedAt - startedAt) / 1000));
   }
   const completedAt = new Date().toISOString();
   const durationMinutes = Math.round(elapsedSeconds / 60);
