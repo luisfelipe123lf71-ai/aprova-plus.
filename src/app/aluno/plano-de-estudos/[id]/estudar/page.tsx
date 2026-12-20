@@ -29,7 +29,7 @@ type PlanSessionRow = {
   topic: { name: string } | { name: string }[] | null;
 };
 
-type PlanAttemptRow = { study_session_id: string | null; question_id: string; is_correct: boolean | null };
+type PlanAttemptRow = { question_id: string; is_correct: boolean | null; created_at: string | null };
 
 async function loadPlanSessions(supabase: Awaited<ReturnType<typeof createClient>>, planId: string, userId: string) {
   const rows: PlanSessionRow[] = [];
@@ -77,7 +77,7 @@ async function loadPlanAttempts(
     const batch = questionIds.slice(index, index + idBatchSize);
     for (let offset = 0; ; offset += pageSize) {
       const { data, error } = await supabase.from("question_attempts")
-        .select("question_id,is_correct")
+        .select("question_id,is_correct,created_at")
         .eq("user_id", userId)
         .in("question_id", batch)
         .order("id", { ascending: true })
@@ -173,6 +173,39 @@ async function PlanoVisaoContent({ params }: { params: Promise<{ id: string }> }
     .map(([subjectId, result]) => ({ subjectId, accuracy: result.correct / result.answered, answered: result.answered }))
     .filter((result) => result.accuracy < 0.7)
     .sort((a, b) => a.accuracy - b.accuracy || b.answered - a.answered)[0] ?? null;
+  const topicNames = new Map<string, string>();
+  for (const session of activeSessions) {
+    if (!session.topic_id) continue;
+    const topicValue = Array.isArray(session.topic) ? session.topic[0] : session.topic;
+    if (topicValue?.name) topicNames.set(session.topic_id, topicValue.name);
+  }
+  const topicReviewMap = new Map<string, { answered: number; correct: number; lastAt: number; lastWasCorrect: boolean }>();
+  for (const attempt of attempts ?? []) {
+    if (attempt.is_correct === null || !attempt.created_at) continue;
+    const question = questionTopicById.get(attempt.question_id);
+    if (!question?.topicId) continue;
+    const timestamp = Date.parse(attempt.created_at);
+    if (!Number.isFinite(timestamp)) continue;
+    const current = topicReviewMap.get(question.topicId) ?? { answered: 0, correct: 0, lastAt: 0, lastWasCorrect: false };
+    current.answered += 1;
+    if (attempt.is_correct) current.correct += 1;
+    if (timestamp >= current.lastAt) {
+      current.lastAt = timestamp;
+      current.lastWasCorrect = attempt.is_correct;
+    }
+    topicReviewMap.set(question.topicId, current);
+  }
+  const reviewCandidates = [...topicReviewMap.entries()]
+    .filter(([topicId, result]) => topicNames.has(topicId) && result.answered >= 1)
+    .map(([topicId, result]) => {
+      const daysSince = Math.floor((now - result.lastAt) / 86400000);
+      const accuracy = result.correct / result.answered;
+      const intervalDays = result.lastWasCorrect ? 7 : 1;
+      return { topicId, name: topicNames.get(topicId) ?? "Assunto", answered: result.answered, accuracy, daysSince, intervalDays, due: daysSince >= intervalDays };
+    })
+    .filter((item) => item.due)
+    .sort((a, b) => Number(a.accuracy >= 0.7) - Number(b.accuracy >= 0.7) || b.daysSince - a.daysSince)
+    .slice(0, 3);
   const topicReinforcementSession = weakestTopic
     ? orderedPending.find((session) => session.topic_id === weakestTopic.topicId) ?? null
     : null;
@@ -252,6 +285,35 @@ async function PlanoVisaoContent({ params }: { params: Promise<{ id: string }> }
           <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-700">{nextReason}<br/><Link href={`/aluno/plano-de-estudos/${id}`} className="mt-2 inline-block font-bold text-blue-800 underline">Gerenciar cronograma</Link></p>
         )}
         {(planQuestionsError || attemptsError || questionLookupError) && <p className="mt-3 text-xs text-amber-800">Não foi possível considerar todo o desempenho nas respostas; a recomendação segue a ordem do cronograma.</p>}
+      </section>
+      <section className="rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm sm:p-6">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-widest text-indigo-700">Revisão espaçada</p>
+          <h2 className="mt-1 text-xl font-extrabold text-blue-950">Assuntos que merecem uma revisão</h2>
+          <p className="mt-1 text-sm leading-6 text-slate-600">A lista considera suas respostas e o tempo desde o último contato com cada assunto. Respostas erradas voltam para revisão após um dia; assuntos respondidos corretamente entram novamente após sete dias.</p>
+        </div>
+        {reviewCandidates.length ? (
+          <ul className="mt-4 divide-y divide-slate-100">
+            {reviewCandidates.map((item) => {
+              const matchingSession = orderedPending.find((session) => session.topic_id === item.topicId) ?? null;
+              return <li key={item.topicId} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <p className="font-semibold text-blue-950">{item.name}</p>
+                  <p className="mt-1 text-sm text-slate-600">{Math.round(item.accuracy * 100)}% de acertos · {item.answered} resposta(s) · última atividade há {item.daysSince} dia(s)</p>
+                  <p className="mt-1 text-xs font-semibold text-indigo-700">{item.accuracy < 0.7 ? "Prioridade: reforçar conteúdo com mais erros" : "Revisão de manutenção"}</p>
+                </div>
+                {matchingSession ? <form action={startStudySession}>
+                  <input type="hidden" name="plan_id" value={plan.id}/>
+                  <input type="hidden" name="session_id" value={matchingSession.id}/>
+                  <button className="min-h-10 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-800">Revisar assunto</button>
+                </form> : <Link href={`/aluno/plano-de-estudos/${id}`} className="text-sm font-bold text-indigo-700 underline">Ver plano</Link>}
+              </li>;
+            })}
+          </ul>
+        ) : (
+          <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">Nenhum assunto do plano está no período de revisão. Continue estudando e respondendo questões; novas revisões aparecerão conforme seu histórico evoluir.</p>
+        )}
+        {(attemptsError || planQuestionsError || questionLookupError) && <p className="mt-3 text-xs text-amber-800">O histórico não pôde ser carregado por completo. A lista de revisão pode estar incompleta.</p>}
       </section>
       {sessionsError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">Não foi possível carregar as atividades deste plano.</p>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
