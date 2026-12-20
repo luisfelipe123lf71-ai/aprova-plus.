@@ -88,7 +88,7 @@ export default function ActivityTimer({
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [planId, sessionId, startedAt, isCompleted, isCancelled, isPaused]);
+  }, [planId, sessionId, startedAt, isCompleted, isCancelled, isPaused, router]);
 
   useEffect(() => {
     if (isCompleted || isCancelled || isPaused || !startedAt) return;
