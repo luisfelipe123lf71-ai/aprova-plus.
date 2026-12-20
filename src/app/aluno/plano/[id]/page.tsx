@@ -16,7 +16,7 @@ function minutes(value: number) {
   const rest = value % 60;
   return hours && rest ? `${hours}h ${rest}min` : hours ? `${hours}h` : `${rest}min`;
 }
-function formatDate(value: string | null) {
+function shiftDate(value: string, amount: number) {\n  const [year, month, day] = value.split("-").map(Number);\n  return new Date(Date.UTC(year, month - 1, day + amount)).toISOString().slice(0, 10);\n}\nfunction weekStart(value: string) {\n  const [year, month, day] = value.split("-").map(Number);\n  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();\n  return shiftDate(value, -((weekday + 6) % 7));\n}\nfunction formatDate(value: string | null) {
   if (!value) return "Sem data definida";
   return new Date(value).toLocaleString("pt-BR", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Manaus" });
 }
@@ -49,7 +49,7 @@ async function StudentPlanContent({ params }: { params: Promise<{ id: string }> 
   const next = pending.find((item) => item.planned_for && new Date(item.planned_for).getTime() >= Date.now()) ?? pending[0] ?? null;
   const exam = Array.isArray(plan.exam) ? plan.exam[0] : plan.exam;
   const goal = typeof plan.weekly_goal_minutes === "number" && plan.weekly_goal_minutes > 0 ? plan.weekly_goal_minutes : null;
-  const percent = goal ? Math.min(100, Math.round((studiedMinutes / goal) * 100)) : null;
+  const percent = goal ? Math.min(100, Math.round((weeklyStudiedMinutes / goal) * 100)) : null;
   const activityLabel: Record<string, string> = { general: "Estudo geral", reading: "Leitura", questions: "Questões", mock_exam: "Simulado", past_exam: "Prova anterior", mixed: "Atividade mista" };
 
   return (
@@ -82,7 +82,7 @@ async function StudentPlanContent({ params }: { params: Promise<{ id: string }> 
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-xl font-extrabold text-blue-950">Meta semanal</h2><p className="mt-1 text-sm text-slate-500">Tempo total registrado nas atividades concluídas deste plano.</p></div>{goal ? <span className="text-sm font-bold text-blue-800">{percent}%</span> : null}</div>
-          {goal ? <><div className="mt-4 flex items-end justify-between gap-3"><strong className="text-2xl text-blue-950">{minutes(studiedMinutes)}</strong><span className="text-sm text-slate-500">Meta: {minutes(goal)}</span></div><div className="mt-3 h-3 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? 0} aria-label="Progresso em relação à meta semanal"><div className="h-full rounded-full bg-emerald-600" style={{ width: `${percent}%` }} /></div><p className="mt-2 text-sm text-slate-600">{minutes(Math.max(0, goal - studiedMinutes))} para alcançar a meta. Este resumo considera o tempo total registrado no plano.</p></> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Este plano ainda não tem uma meta semanal definida. Você pode configurá-la em Gerenciar plano.</p>}
+          {goal ? <><div className="mt-4 flex items-end justify-between gap-3"><strong className="text-2xl text-blue-950">{minutes(weeklyStudiedMinutes)}</strong><span className="text-sm text-slate-500">Meta: {minutes(goal)}</span></div><div className="mt-3 h-3 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? 0} aria-label="Progresso em relação à meta semanal"><div className="h-full rounded-full bg-emerald-600" style={{ width: `${percent}%` }} /></div><p className="mt-2 text-sm text-slate-600">{minutes(Math.max(0, goal - weeklyStudiedMinutes))} para alcançar a meta desta semana.</p></> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Este plano ainda não tem uma meta semanal definida. Você pode configurá-la em Gerenciar plano.</p>}
         </section>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
