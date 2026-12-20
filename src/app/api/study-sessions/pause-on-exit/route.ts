@@ -52,5 +52,18 @@ export async function POST(request: Request) {
     .select("id").maybeSingle();
 
   if (updateError) return NextResponse.json({ ok: false }, { status: 500 });
-  return NextResponse.json({ ok: Boolean(updated), alreadyPaused: !updated });
+  if (updated) return NextResponse.json({ ok: true, alreadyPaused: false });
+
+  // Another request may have won the conditional update. Confirm the persisted
+  // state instead of reporting a false failure to the client.
+  const { data: latest, error: latestError } = await supabase.from("study_sessions")
+    .select("status, started_at, paused_at, completed_at")
+    .eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).maybeSingle();
+  if (latestError) return NextResponse.json({ ok: false }, { status: 500 });
+  const isPersistentlyPaused = latest?.status === "in_progress"
+    && !latest.started_at && Boolean(latest.paused_at) && !latest.completed_at;
+  return NextResponse.json(
+    { ok: isPersistentlyPaused, alreadyPaused: isPersistentlyPaused },
+    { status: isPersistentlyPaused ? 200 : 409 },
+  );
 }
