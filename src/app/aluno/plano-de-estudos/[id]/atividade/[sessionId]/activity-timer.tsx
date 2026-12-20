@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { completeStudySession } from "../../actions";
 
 function formatElapsed(totalSeconds: number) {
@@ -43,7 +44,7 @@ export default function ActivityTimer({
     ? Math.max(0, Math.floor((endTime - parsedStart) / 1000))
     : 0;
 
-  function confirmCompletion(event: React.FormEvent<HTMLFormElement>) {
+  function confirmCompletion(event: FormEvent<HTMLFormElement>) {
     if (!window.confirm("Deseja realmente concluir esta atividade? O tempo estudado será registrado e a atividade ficará marcada como concluída.")) {
       event.preventDefault();
     }
