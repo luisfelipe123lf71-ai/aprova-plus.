@@ -127,6 +127,7 @@ export async function saveStudySession(formData: FormData) {
       paused_at: status === "in_progress" && previousStatus === "in_progress" ? existing.paused_at : null,
       completed_at: status === "completed" ? (previousStatus === "completed" ? existing.completed_at ?? now : now) : null,
       duration_minutes: durationMinutes,
+      last_activity_at: status === "in_progress" && startedAt ? now : null,
     };
 
     const { error } = await supabase.from("study_sessions").update({ ...values, ...timestamps })
@@ -135,10 +136,10 @@ export async function saveStudySession(formData: FormData) {
   } else {
     const now = new Date().toISOString();
     const timestamps = status === "completed"
-      ? { started_at: now, completed_at: now, duration_minutes: 0 }
+      ? { started_at: now, completed_at: now, duration_minutes: 0, last_activity_at: null }
       : status === "in_progress"
-        ? { started_at: now, completed_at: null, duration_minutes: null }
-        : { started_at: null, completed_at: null, duration_minutes: null };
+        ? { started_at: now, completed_at: null, duration_minutes: null, last_activity_at: now }
+        : { started_at: null, completed_at: null, duration_minutes: null, last_activity_at: null };
     const { error } = await supabase.from("study_sessions").insert({ ...values, ...timestamps, user_id: userId });
     if (error) redirect(`/aluno/plano-de-estudos/${planId}?resultado=erro`);
   }
@@ -309,6 +310,7 @@ export async function startStudySession(formData: FormData) {
     status: "in_progress",
     started_at: new Date().toISOString(),
     paused_at: null,
+    last_activity_at: new Date().toISOString(),
   }).eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).is("started_at", null).is("paused_at", null);
   if (error) redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=iniciar`);
   redirect(`/aluno/plano-de-estudos/${planId}/atividade/${sessionId}`);
@@ -335,6 +337,7 @@ export async function pauseStudySession(formData: FormData) {
     duration_seconds: Math.max(0, session.duration_seconds ?? 0) + segmentSeconds,
     started_at: null,
     paused_at: now.toISOString(),
+    last_activity_at: now.toISOString(),
   }).eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId)
     .eq("status", "in_progress").eq("started_at", session.started_at).is("completed_at", null)
     .select("id").maybeSingle();
@@ -358,6 +361,7 @@ export async function resumeStudySession(formData: FormData) {
   const { data: updated, error } = await supabase.from("study_sessions").update({
     started_at: new Date().toISOString(),
     paused_at: null,
+    last_activity_at: new Date().toISOString(),
   }).eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId)
     .eq("status", "in_progress").eq("paused_at", session.paused_at).is("started_at", null)
     .select("id").maybeSingle();
@@ -392,7 +396,7 @@ export async function completeStudySession(formData: FormData) {
   let update = supabase.from("study_sessions").update({
     status: "completed", completed_at: completedAt,
     duration_seconds: elapsedSeconds, duration_minutes: durationMinutes,
-    started_at: null, paused_at: null,
+    started_at: null, paused_at: null, last_activity_at: null,
   }).eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId)
     .eq("status", "in_progress").is("completed_at", null);
   update = session.started_at
