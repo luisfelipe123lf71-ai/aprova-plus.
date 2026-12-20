@@ -106,7 +106,7 @@ export async function saveStudySession(formData: FormData) {
 
   if (sessionId) {
     const { data: existing, error: existingError } = await supabase.from("study_sessions")
-      .select("id, started_at, completed_at, duration_minutes, status")
+      .select("id, started_at, paused_at, completed_at, duration_minutes, status")
       .eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).maybeSingle();
     if (existingError || !existing) redirect(`/aluno/plano-de-estudos/${planId}?resultado=erro`);
 
@@ -115,7 +115,7 @@ export async function saveStudySession(formData: FormData) {
     const startedAt = status === "completed"
       ? (existing.started_at ?? now)
       : status === "in_progress"
-        ? (previousStatus === "in_progress" ? existing.started_at ?? now : now)
+        ? (previousStatus === "in_progress" ? existing.started_at ?? (existing.paused_at ? null : now) : now)
         : null;
     const durationMinutes = status === "completed"
       ? (previousStatus === "completed" && typeof existing.duration_minutes === "number"
@@ -124,6 +124,7 @@ export async function saveStudySession(formData: FormData) {
       : null;
     const timestamps = {
       started_at: startedAt,
+      paused_at: status === "in_progress" && previousStatus === "in_progress" ? existing.paused_at : null,
       completed_at: status === "completed" ? (previousStatus === "completed" ? existing.completed_at ?? now : now) : null,
       duration_minutes: durationMinutes,
     };
