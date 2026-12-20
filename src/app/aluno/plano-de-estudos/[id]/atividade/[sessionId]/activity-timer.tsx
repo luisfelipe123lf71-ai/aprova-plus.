@@ -25,6 +25,7 @@ export default function ActivityTimer({
   const [pausePending, setPausePending] = useState(false);
   const [pauseError, setPauseError] = useState(false);
   const pauseSent = useRef(false);
+  const heartbeatInFlight = useRef(false);
   const isPaused = (Boolean(pausedAt) && !startedAt && !isCompleted) || pausePending;
   const activeStart = startedAt ? Date.parse(startedAt) : Number.NaN;
   const elapsedSeconds = Math.max(0, durationSeconds + (
@@ -47,6 +48,7 @@ export default function ActivityTimer({
 
   const sendAutomaticPause = useCallback(() => {
     if (pauseSent.current || isCompleted || isCancelled || !startedAt) return;
+    // Fecha a porta para novos heartbeats antes de pedir a pausa ao servidor.
     pauseSent.current = true;
     void fetch("/api/study-sessions/pause-on-exit", {
       method: "POST",
@@ -55,10 +57,16 @@ export default function ActivityTimer({
       credentials: "same-origin",
       keepalive: true,
       cache: "no-store",
-    }).then((response) => {
-      if (!response.ok) pauseSent.current = false;
-      else router.refresh();
+    }).then(async (response) => {
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.ok) {
+        pauseSent.current = false;
+        return;
+      }
+      router.refresh();
     }).catch(() => {
+      // Se a página estiver encerrando, o heartbeat interrompido permite
+      // que a recuperação do servidor finalize a sessão no último sinal.
       pauseSent.current = false;
     });
   }, [planId, sessionId, startedAt, isCompleted, isCancelled, router]);
@@ -68,15 +76,23 @@ export default function ActivityTimer({
   // sinais param e a próxima abertura recupera a sessão no último heartbeat.
   useEffect(() => {
     if (isCompleted || isCancelled || isPaused || !startedAt) return;
-    const heartbeat = () => {
-      if (document.visibilityState !== "visible") return;
-      void fetch("/api/study-sessions/pause-on-exit", {
-        method: "POST",
-        body: JSON.stringify({ planId, sessionId, mode: "heartbeat" }),
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        cache: "no-store",
-      }).catch(() => undefined);
+    const heartbeat = async () => {
+      if (document.visibilityState !== "visible" || pauseSent.current || heartbeatInFlight.current) return;
+      // Um único heartbeat por vez; pausa automática/manual tem prioridade.
+      heartbeatInFlight.current = true;
+      try {
+        await fetch("/api/study-sessions/pause-on-exit", {
+          method: "POST",
+          body: JSON.stringify({ planId, sessionId, mode: "heartbeat" }),
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+      } catch {
+        // A recuperação pelo último heartbeat confirmado cobre falhas transitórias.
+      } finally {
+        heartbeatInFlight.current = false;
+      }
     };
     heartbeat();
     const interval = window.setInterval(heartbeat, 5_000);
@@ -132,7 +148,7 @@ export default function ActivityTimer({
         cache: "no-store",
       });
       const result = await response.json().catch(() => null);
-      if (!response.ok || !result?.ok) throw new Error("Não foi possível salvar a pausa.");
+      if (!response.ok || !result?.ok || result.alreadyPaused === false && !result.pausedAt) throw new Error("Não foi possível confirmar a pausa no servidor.");
       router.refresh();
     } catch {
       pauseSent.current = false;
