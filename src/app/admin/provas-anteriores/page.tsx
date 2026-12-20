@@ -20,7 +20,7 @@ type PastExam = {
   title: string;
   year: number;
   description: string | null;
-  pdf_storage_path: string;
+  pdf_storage_path: string | null;
   is_published: boolean;
 };
 
@@ -129,9 +129,6 @@ async function PastExamsContent({
       }
       oldStoragePath = existing.pdf_storage_path;
     }
-    if (!uploadedPath && !oldStoragePath) {
-      adminRedirect(`/admin/provas-anteriores?resultado=arquivo-obrigatorio${editQuery}`);
-    }
     if (uploadedPath) {
       const { data: uploadedFile, error: verifyError } = await client.storage
         .from(BUCKET).download(uploadedPath);
@@ -198,6 +195,7 @@ async function PastExamsContent({
   const positionRows = (positions ?? []) as Position[];
   const pastExamRows = (pastExams ?? []) as PastExam[];
   const signedRows = await Promise.all(pastExamRows.map(async (item) => {
+    if (!item.pdf_storage_path) return { item, pdfUrl: null };
     const { data } = await supabase.storage.from(BUCKET).createSignedUrl(item.pdf_storage_path, 60 * 60);
     return { item, pdfUrl: data?.signedUrl ?? null };
   }));
@@ -271,7 +269,7 @@ async function PastExamsContent({
                       </p>
                       <p className="mt-2 text-xs text-slate-500">{item.is_published ? "Publicado" : "Rascunho"}</p>
                       {item.description && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{item.description}</p>}
-                      {pdfUrl ? <a href={pdfUrl} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm font-semibold text-blue-800 underline">Abrir PDF</a> : <p className="mt-2 text-xs text-red-700">Não foi possível gerar o link temporário do PDF.</p>}
+                      {pdfUrl ? <a href={pdfUrl} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm font-semibold text-blue-800 underline">Abrir PDF</a> : <p className="mt-2 text-xs text-slate-500">Nenhum PDF associado a esta prova.</p>}
                       <div className="mt-3 flex flex-wrap gap-2"><Link href={`/admin/questoes?exam_id=${item.exam_id}&past_exam_id=${item.id}`} className="inline-flex min-h-10 items-center rounded-lg border border-blue-900 px-4 py-2 text-sm font-semibold text-blue-950 hover:bg-blue-50">Cadastrar questões</Link><Link href={`/admin/provas-anteriores/${item.id}/questoes`} className="inline-flex min-h-10 items-center rounded-lg bg-blue-950 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-900">Vincular existentes</Link></div>
                     </div>
                     <div className="flex gap-2">
