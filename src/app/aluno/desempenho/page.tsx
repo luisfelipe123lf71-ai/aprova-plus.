@@ -26,7 +26,7 @@ type SubjectPerformance = {
   evaluated: number;
   uniqueQuestions: Set<string>;
 };
-type Point = { label: string; value: number };
+type Point = { label: string; value: number | null };
 
 const PAGE_SIZE = 500;
 const TIME_ZONE = "America/Manaus";
@@ -326,13 +326,13 @@ async function AlunoDesempenhoContent({ searchParams }: { searchParams: Promise<
     label: dateLabel(key),
     value: weeklyEvaluatedCounts.get(key)
       ? Math.round(((weeklyCorrectCounts.get(key) ?? 0) / weeklyEvaluatedCounts.get(key)!) * 100)
-      : 0,
+      : null,
   }));
   const monthlyAccuracy = monthlyKeys.map((key) => ({
     label: monthLabel(key),
     value: monthlyEvaluatedCounts.get(key)
       ? Math.round(((monthlyCorrectCounts.get(key) ?? 0) / monthlyEvaluatedCounts.get(key)!) * 100)
-      : 0,
+      : null,
   }));
 
   const hasAttempts = !attemptsError;
