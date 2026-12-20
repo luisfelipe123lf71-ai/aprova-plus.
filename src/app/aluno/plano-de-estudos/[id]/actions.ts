@@ -106,15 +106,27 @@ export async function saveStudySession(formData: FormData) {
 
   if (sessionId) {
     const { data: existing, error: existingError } = await supabase.from("study_sessions")
-      .select("id, started_at").eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).maybeSingle();
+      .select("id, started_at, completed_at, duration_minutes, status")
+      .eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).maybeSingle();
     if (existingError || !existing) redirect(`/aluno/plano-de-estudos/${planId}?resultado=erro`);
 
     const now = new Date().toISOString();
-    const timestamps = status === "completed"
-      ? { started_at: existing.started_at ?? now, completed_at: now }
+    const previousStatus = existing.status ?? (existing.completed_at ? "completed" : existing.started_at ? "in_progress" : "pending");
+    const startedAt = status === "completed"
+      ? (existing.started_at ?? now)
       : status === "in_progress"
-        ? { started_at: existing.started_at ?? now, completed_at: null }
-        : { started_at: null, completed_at: null };
+        ? (previousStatus === "in_progress" ? existing.started_at ?? now : now)
+        : null;
+    const durationMinutes = status === "completed"
+      ? (previousStatus === "completed" && typeof existing.duration_minutes === "number"
+        ? existing.duration_minutes
+        : Math.max(0, Math.round(((previousStatus === "completed" ? Date.parse(existing.completed_at ?? now) : Date.parse(now)) - Date.parse(startedAt ?? now)) / 60000)))
+      : null;
+    const timestamps = {
+      started_at: startedAt,
+      completed_at: status === "completed" ? (previousStatus === "completed" ? existing.completed_at ?? now : now) : null,
+      duration_minutes: durationMinutes,
+    };
 
     const { error } = await supabase.from("study_sessions").update({ ...values, ...timestamps })
       .eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId);
@@ -122,10 +134,10 @@ export async function saveStudySession(formData: FormData) {
   } else {
     const now = new Date().toISOString();
     const timestamps = status === "completed"
-      ? { started_at: now, completed_at: now }
+      ? { started_at: now, completed_at: now, duration_minutes: 0 }
       : status === "in_progress"
-        ? { started_at: now, completed_at: null }
-        : { started_at: null, completed_at: null };
+        ? { started_at: now, completed_at: null, duration_minutes: null }
+        : { started_at: null, completed_at: null, duration_minutes: null };
     const { error } = await supabase.from("study_sessions").insert({ ...values, ...timestamps, user_id: userId });
     if (error) redirect(`/aluno/plano-de-estudos/${planId}?resultado=erro`);
   }
