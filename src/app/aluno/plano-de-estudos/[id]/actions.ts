@@ -313,3 +313,56 @@ export async function startStudySession(formData: FormData) {
   if (error) redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=iniciar`);
   redirect(`/aluno/plano-de-estudos/${planId}/atividade/${sessionId}`);
 }
+
+export async function completeStudySession(formData: FormData) {
+  const { supabase, userId } = await getStudent();
+  const planId = String(formData.get("plan_id") ?? "").trim();
+  const sessionId = String(formData.get("session_id") ?? "").trim();
+  if (!uuidPattern.test(planId) || !uuidPattern.test(sessionId)) redirect("/aluno#planos");
+
+  const { data: session, error: sessionError } = await supabase.from("study_sessions")
+    .select("id, status, started_at, completed_at")
+    .eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).maybeSingle();
+
+  if (sessionError || !session) redirect("/aluno#planos");
+  const activityUrl = `/aluno/plano-de-estudos/${planId}/atividade/${sessionId}`;
+
+  if (session.status === "cancelled") redirect(activityUrl);
+  if (session.completed_at || session.status === "completed") redirect(activityUrl);
+  if (session.status !== "in_progress" || !session.started_at) {
+    redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=atividade-nao-iniciada`);
+  }
+
+  const startedAt = Date.parse(session.started_at);
+  if (!Number.isFinite(startedAt)) {
+    redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=tempo-invalido`);
+  }
+
+  const completedAt = new Date();
+  const elapsedSeconds = Math.max(0, Math.floor((completedAt.getTime() - startedAt) / 1000));
+  const durationMinutes = Math.round(elapsedSeconds / 60);
+
+  const { data: updated, error: updateError } = await supabase.from("study_sessions")
+    .update({
+      status: "completed",
+      completed_at: completedAt.toISOString(),
+      duration_minutes: durationMinutes,
+    })
+    .eq("id", sessionId)
+    .eq("study_plan_id", planId)
+    .eq("user_id", userId)
+    .eq("status", "in_progress")
+    .is("completed_at", null)
+    .select("id")
+    .maybeSingle();
+
+  if (updateError || !updated) {
+    const { data: latest } = await supabase.from("study_sessions")
+      .select("status, completed_at")
+      .eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).maybeSingle();
+    if (latest?.completed_at || latest?.status === "completed") redirect(activityUrl);
+    redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=concluir`);
+  }
+
+  redirect(activityUrl);
+}
