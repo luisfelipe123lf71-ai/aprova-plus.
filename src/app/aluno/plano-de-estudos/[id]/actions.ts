@@ -390,7 +390,7 @@ export async function completeStudySession(formData: FormData) {
     const startedAt = Date.parse(session.started_at);
     if (!Number.isFinite(startedAt)) redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=tempo-invalido`);
     const lastActivityAt = session.last_activity_at ? Date.parse(session.last_activity_at) : Number.NaN;
-    const heartbeatIsStale = Number.isFinite(lastActivityAt) && Date.now() - lastActivityAt > 35_000;
+    const heartbeatIsStale = Number.isFinite(lastActivityAt) && Date.now() - lastActivityAt > 15_000;
     const stoppedAt = heartbeatIsStale ? lastActivityAt : Date.now();
     elapsedSeconds += Math.max(0, Math.floor((stoppedAt - startedAt) / 1000));
   }
