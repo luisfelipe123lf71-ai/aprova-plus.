@@ -16,7 +16,16 @@ function minutes(value: number) {
   const rest = value % 60;
   return hours && rest ? `${hours}h ${rest}min` : hours ? `${hours}h` : `${rest}min`;
 }
-function shiftDate(value: string, amount: number) {\n  const [year, month, day] = value.split("-").map(Number);\n  return new Date(Date.UTC(year, month - 1, day + amount)).toISOString().slice(0, 10);\n}\nfunction weekStart(value: string) {\n  const [year, month, day] = value.split("-").map(Number);\n  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();\n  return shiftDate(value, -((weekday + 6) % 7));\n}\nfunction formatDate(value: string | null) {
+function shiftDate(value: string, amount: number) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + amount)).toISOString().slice(0, 10);
+}
+function weekStart(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  return shiftDate(value, -((weekday + 6) % 7));
+}
+function formatDate(value: string | null) {
   if (!value) return "Sem data definida";
   return new Date(value).toLocaleString("pt-BR", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Manaus" });
 }
@@ -45,6 +54,14 @@ async function StudentPlanContent({ params }: { params: Promise<{ id: string }> 
   const pending = rows.filter((item) => !item.completed_at && item.status !== "completed" && item.status !== "cancelled");
   const studiedMinutes = completed.reduce((sum, item) => sum + (typeof item.duration_minutes === "number" && Number.isFinite(item.duration_minutes) ? item.duration_minutes : 0), 0);
   const today = dateKey();
+  const currentWeekStart = new Date(`${weekStart(today)}T00:00:00-04:00`).getTime();
+  const nextWeekStart = new Date(`${shiftDate(weekStart(today), 7)}T00:00:00-04:00`).getTime();
+  const weeklyStudiedMinutes = completed.reduce((sum, item) => {
+    const completedAt = item.completed_at ? new Date(item.completed_at).getTime() : 0;
+    return completedAt >= currentWeekStart && completedAt < nextWeekStart && typeof item.duration_minutes === "number" && Number.isFinite(item.duration_minutes)
+      ? sum + item.duration_minutes
+      : sum;
+  }, 0);
   const todayItems = rows.filter((item) => item.planned_for && dateKey(new Date(item.planned_for)) === today && item.status !== "cancelled");
   const next = pending.find((item) => item.planned_for && new Date(item.planned_for).getTime() >= Date.now()) ?? pending[0] ?? null;
   const exam = Array.isArray(plan.exam) ? plan.exam[0] : plan.exam;
@@ -88,7 +105,6 @@ async function StudentPlanContent({ params }: { params: Promise<{ id: string }> 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-xl font-extrabold text-blue-950">Próximas atividades</h2><p className="mt-1 text-sm text-slate-500">Abra uma atividade para acessar materiais, questões e edição.</p></div><Link href={`/aluno/agenda?plan=${id}`} className="text-sm font-bold text-blue-800 underline">Abrir agenda completa</Link></div>
           {sessionsError ? <p role="alert" className="mt-4 text-sm text-red-700">Não foi possível carregar as atividades deste plano.</p> : pending.length ? <ul className="mt-4 divide-y divide-slate-100">{pending.slice(0, 8).map((item) => { const subject = Array.isArray(item.subject) ? item.subject[0] : item.subject; const topic = Array.isArray(item.topic) ? item.topic[0] : item.topic; return <li key={item.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-bold text-blue-950">{subject?.name ?? "Estudo livre"}{topic?.name ? ` · ${topic.name}` : ""}</p><p className="mt-1 text-sm text-slate-500">{formatDate(item.planned_for)} · {activityLabel[item.activity_type ?? "general"] ?? "Estudo geral"}</p></div><Link href={`/aluno/plano-de-estudos/${id}#sessao-${item.id}`} className="text-sm font-bold text-blue-800 underline">Abrir atividade</Link></li>; })}</ul> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Não há atividades pendentes neste plano. Use o gerenciamento para adicionar uma sessão.</p>}
-          {sessionsError ? null : null}
         </section>
         {sessionsError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">Falha ao consultar as sessões do plano.</p>}
       </div>
