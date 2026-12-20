@@ -33,9 +33,11 @@ async function PlanoVisaoContent({ params }: { params: Promise<{ id: string }> }
   ]);
   if (planError || !plan) redirect("/aluno?plano=nao-encontrado#planos");
   const all = sessions ?? [];
-  const completed = all.filter((s) => Boolean(s.completed_at) || s.status === "completed");
-  const pending = all.filter((s) => !s.completed_at && s.status !== "completed" && s.status !== "cancelled");
+  const activeSessions = all.filter((s) => s.status !== "cancelled");
+  const completed = activeSessions.filter((s) => Boolean(s.completed_at) || s.status === "completed");
+  const pending = activeSessions.filter((s) => !s.completed_at && s.status !== "completed");
   const nextSession = pending.find((s) => s.status === "in_progress") ?? pending[0] ?? null;
+  const upcomingSessions = pending.slice(0, 8);
   const completedMinutes = completed.reduce((sum, s) => sum + (typeof s.duration_minutes === "number" && s.duration_minutes > 0 ? s.duration_minutes : 0), 0);
   const goal = typeof plan.weekly_goal_minutes === "number" ? plan.weekly_goal_minutes : 0;
   const exam = Array.isArray(plan.exam) ? plan.exam[0] : plan.exam;
@@ -54,14 +56,14 @@ async function PlanoVisaoContent({ params }: { params: Promise<{ id: string }> }
       </div>
       {sessionsError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">Não foi possível carregar as atividades deste plano.</p>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <article className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-sm text-slate-500">Atividades concluídas</p><p className="mt-2 text-3xl font-extrabold text-blue-950">{completed.length}<span className="text-base font-semibold text-slate-500"> / {all.length}</span></p></article>
+        <article className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-sm text-slate-500">Atividades concluídas</p><p className="mt-2 text-3xl font-extrabold text-blue-950">{completed.length}<span className="text-base font-semibold text-slate-500"> / {activeSessions.length}</span></p></article>
         <article className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-sm text-slate-500">Tempo registrado</p><p className="mt-2 text-3xl font-extrabold text-blue-950">{minutesLabel(completedMinutes)}</p></article>
         <article className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-sm text-slate-500">Meta semanal</p><p className="mt-2 text-3xl font-extrabold text-blue-950">{goal ? minutesLabel(goal) : "Não definida"}</p></article>
         <article className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-sm text-slate-500">Pendentes</p><p className="mt-2 text-3xl font-extrabold text-blue-950">{pending.length}</p></article>
       </div>
       <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-extrabold text-blue-950">Próximas atividades</h2><p className="mt-1 text-sm text-slate-500">Acompanhe o que precisa estudar neste plano.</p></div><Link href={`/aluno/plano-de-estudos/${id}`} className="text-sm font-bold text-blue-800 underline">Gerenciar plano</Link></div>
-        {all.length ? <ul className="mt-4 divide-y divide-slate-100">{all.filter((s) => s.status !== "cancelled").slice(0,8).map((s) => { const sub=subject(s.subject) as {name?:string}|null; const top=subject(s.topic) as {name?:string}|null; const done=Boolean(s.completed_at)||s.status==="completed"; return <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-semibold text-blue-950">{sub?.name ?? "Estudo livre"}{top?.name ? ` · ${top.name}` : ""}</p><p className="mt-1 text-sm text-slate-500">{dateLabel(s.planned_for)} · {done ? "Concluída" : s.status==="in_progress" ? "Em andamento" : "Pendente"}</p></div><Link href={`/aluno/plano-de-estudos/${id}#sessao-${s.id}`} className="text-sm font-bold text-blue-800 underline">{done ? "Ver atividade" : "Abrir atividade"}</Link></li>})}</ul> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Este plano ainda não tem atividades. Adicione sessões pelo gerenciamento.</p>}
+        {upcomingSessions.length ? <ul className="mt-4 divide-y divide-slate-100">{upcomingSessions.map((s) => { const sub=subject(s.subject) as {name?:string}|null; const top=subject(s.topic) as {name?:string}|null; const isOverdue=Boolean(s.planned_for) && new Date(s.planned_for as string).getTime() < Date.now(); const statusLabel=s.status==="in_progress" ? "Em andamento" : isOverdue ? "Atrasada" : "Pendente"; return <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-semibold text-blue-950">{sub?.name ?? "Estudo livre"}{top?.name ? ` · ${top.name}` : ""}</p><p className="mt-1 text-sm text-slate-500">{dateLabel(s.planned_for)} · {statusLabel}</p></div><Link href={`/aluno/plano-de-estudos/${id}#sessao-${s.id}`} className="text-sm font-bold text-blue-800 underline">Abrir atividade</Link></li>})}</ul> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Não há atividades pendentes ou em andamento. Adicione novas sessões pelo gerenciamento.</p>}
       </section>
     </section>
   </main>;
