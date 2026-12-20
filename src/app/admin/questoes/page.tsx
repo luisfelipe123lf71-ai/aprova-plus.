@@ -49,7 +49,7 @@ function optionLabel(row: Row): string {
 export default function AdminQuestoesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ editar?: string; resultado?: string; codigo?: string }>;
+  searchParams: Promise<{ editar?: string; resultado?: string; codigo?: string; exam_id?: string; mock_exam_id?: string; past_exam_id?: string }>;
 }) {
   return (
     <Suspense fallback={<main className="p-8">Carregando questões...</main>}>
@@ -83,6 +83,8 @@ async function AdminQuestoesContent({
     const explanation = String(formData.get("explanation") ?? "").trim();
     const difficulty = String(formData.get("difficulty") ?? "");
     const examId = String(formData.get("exam_id") ?? "").trim();
+    const mockExamId = String(formData.get("mock_exam_id") ?? "").trim();
+    const pastExamId = String(formData.get("past_exam_id") ?? "").trim();
     const boardId = String(formData.get("board_id") ?? "").trim();
     const subjectId = String(formData.get("subject_id") ?? "").trim();
     const topicId = String(formData.get("topic_id") ?? "").trim();
@@ -109,6 +111,9 @@ async function AdminQuestoesContent({
       !answers.every((answer) => answer.content && answer.content.length <= 5000) ||
       !answers.some((answer) => answer.label === correctLabel) ||
       (examId && !uuidPattern.test(examId)) ||
+      (mockExamId && !uuidPattern.test(mockExamId)) ||
+      (pastExamId && !uuidPattern.test(pastExamId)) ||
+      (mockExamId && pastExamId) ||
       (boardId && !uuidPattern.test(boardId)) ||
       (subjectId && !uuidPattern.test(subjectId)) ||
       (topicId && !uuidPattern.test(topicId)) ||
@@ -237,6 +242,9 @@ async function AdminQuestoesContent({
   }
 
   const params = await searchParams;
+  const contextualExamId = params.exam_id && uuidPattern.test(params.exam_id) ? params.exam_id : "";
+  const contextualMockId = params.mock_exam_id && uuidPattern.test(params.mock_exam_id) ? params.mock_exam_id : "";
+  const contextualPastExamId = params.past_exam_id && uuidPattern.test(params.past_exam_id) ? params.past_exam_id : "";
   const [
     { data: questions, error: questionsError },
     { data: exams, error: examsError },
@@ -320,6 +328,8 @@ async function AdminQuestoesContent({
           <p className="font-bold uppercase tracking-widest text-amber-600">Administração</p>
           <h1 className="mt-2 text-3xl font-extrabold text-blue-950">Banco de questões</h1>
           <p className="mt-2 text-slate-600">Cadastre questões, alternativas, gabaritos e explicações.</p>
+          {contextualMockId && <p className="mt-3 rounded-xl bg-blue-50 p-4 text-sm text-blue-950">A questão será adicionada automaticamente ao simulado selecionado.</p>}
+          {contextualPastExamId && <p className="mt-3 rounded-xl bg-blue-50 p-4 text-sm text-blue-950">A questão será adicionada automaticamente à prova anterior selecionada.</p>}
         </div>
 
         {message && <p role="status" className="rounded-xl bg-blue-50 p-4 text-sm text-blue-950">{message}</p>}
@@ -330,6 +340,8 @@ async function AdminQuestoesContent({
         <details className="rounded-2xl bg-white p-6 shadow-sm">
           <summary className="cursor-pointer list-none text-xl font-bold text-blue-950">Cadastrar questão <span className="float-right text-sm text-blue-700">+</span></summary>
         <form action={saveQuestion} className="mt-4 space-y-5 rounded-2xl bg-slate-50 p-6 shadow-sm">
+          {contextualMockId && <input type="hidden" name="mock_exam_id" value={contextualMockId} />}
+          {contextualPastExamId && <input type="hidden" name="past_exam_id" value={contextualPastExamId} />}
           <h3 className="text-lg font-bold text-blue-950">Cadastrar questão</h3>
 
           <label className="block text-sm font-semibold text-slate-700">Enunciado *
@@ -337,7 +349,7 @@ async function AdminQuestoesContent({
           </label>
 
           <div className="grid gap-4 md:grid-cols-2">
-            {referenceSelect("exam_id", "Concurso", (exams ?? []) as Row[], "" )}
+            {referenceSelect("exam_id", "Concurso", (exams ?? []) as Row[], contextualExamId )}
             {referenceSelect("board_id", "Banca", (boards ?? []) as Row[], "" )}
             {referenceSelect("subject_id", "Disciplina", (subjects ?? []) as Row[], "" )}
             {referenceSelect("topic_id", "Tópico", (topics ?? []) as Row[], "" )}
