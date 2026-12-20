@@ -12,7 +12,7 @@ function dayStart(value: string) { return new Date(`${value}T00:00:00-04:00`).to
 function labelDate(value: string) { return new Date(`${value}T12:00:00-04:00`).toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long",timeZone:"America/Manaus"}); }
 function activityTime(value: string | null) { if(!value)return "Horário não definido"; return new Date(value).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Manaus"}); }
 export default function AgendaPage({ searchParams }: { searchParams: Promise<{view?:string;date?:string;plan?:string;exam?:string}> }) { return <Suspense fallback={<main className="p-6">Carregando agenda...</main>}><AgendaContent searchParams={searchParams}/></Suspense>; }
-async function AgendaContent({ searchParams }: { searchParams: Promise<{view?:string;date?:string;plan?:string}> }) {
+async function AgendaContent({ searchParams }: { searchParams: Promise<{view?:string;date?:string;plan?:string;exam?:string}> }) {
  await connection(); const query=await searchParams; const view=query.view==="day"?"day":"week"; const date=query.date && /^\d{4}-\d{2}-\d{2}$/.test(query.date)?query.date:todayManaus(); const start=view==="day"?date:weekStart(date); const end=shiftDate(start,view==="day"?1:7); const planId=query.plan && uuidPattern.test(query.plan)?query.plan:""; const examId=query.exam && uuidPattern.test(query.exam)?query.exam:"";
  const supabase=await createClient(); const {data:auth,error:authError}=await supabase.auth.getClaims(); const userId=auth?.claims?.sub; if(authError||!userId)redirect("/login"); if(auth.claims.app_metadata?.role==="admin")redirect("/admin");
  const [{data:plans, error:plansError},{data:exams}]=await Promise.all([
