@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import QuestionPractice, { type PracticeQuestion } from "../../../../questoes/question-practice";
+import ActivityTimer from "./activity-timer";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -133,6 +134,23 @@ async function ExecutarAtividadeContent({
         {isCompleted && <p className="mt-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">Esta atividade já foi concluída. Você pode consultar os conteúdos e revisar as questões.</p>}
       </div>
 
+      {session.started_at && (
+        <ActivityTimer
+          planId={planId}
+          sessionId={sessionId}
+          startedAt={session.started_at}
+          completedAt={session.completed_at}
+          durationMinutes={session.duration_minutes}
+          isCompleted={isCompleted}
+          isCancelled={isCancelled}
+        />
+      )}
+      {!session.started_at && !isCompleted && !isCancelled && (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          O cronômetro ainda não foi iniciado. Volte ao plano e use o botão “Começar a estudar”.
+        </p>
+      )}
+
       {loadError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">Não foi possível carregar todos os conteúdos desta atividade. Atualize a página ou tente novamente mais tarde.</p>}
 
       {["general", "reading", "mixed"].includes(session.activity_type ?? "general") && (
@@ -161,7 +179,7 @@ async function ExecutarAtividadeContent({
         </section>
       )}
 
-      {!isCompleted && !isCancelled && <p className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900">Ao responder às questões, seu desempenho será associado a esta atividade. A conclusão e o registro final do tempo serão tratados na próxima etapa.</p>}
+      {!isCompleted && !isCancelled && <p className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900">Ao responder às questões, seu desempenho será associado a esta atividade. Use o botão de conclusão quando terminar para salvar o tempo estudado e atualizar o progresso do plano.</p>}
     </section>
   </main>;
 }
