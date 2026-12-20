@@ -137,6 +137,11 @@ async function AlunoContent() {
     weeklyMinutesByPlan.set(session.study_plan_id, (weeklyMinutesByPlan.get(session.study_plan_id) ?? 0) + session.duration_minutes);
   }
   const plansWithWeeklyGoals = plans.filter((plan) => plan.is_active && typeof plan.weekly_goal_minutes === "number" && plan.weekly_goal_minutes > 0);
+  const todayGroups = [
+    { key: "pending", label: "Pendentes", items: todayActivities.filter((activity) => !activity.completed_at && activity.status !== "completed" && activity.status !== "in_progress") },
+    { key: "in_progress", label: "Em andamento", items: todayActivities.filter((activity) => !activity.completed_at && activity.status === "in_progress") },
+    { key: "completed", label: "Concluídas", items: todayActivities.filter((activity) => Boolean(activity.completed_at) || activity.status === "completed") },
+  ];
   const examsById = new Map<string, JoinedRecord>();
   for (const plan of plans) {
     const exam = getJoinedRecord(plan.exam);
@@ -260,24 +265,27 @@ async function AlunoContent() {
                 <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-800">{todayActivities.length} atividade(s)</span>
               </div>
               {todayActivitiesResult.error ? <p role="alert" className="text-sm text-red-700">Não foi possível carregar sua rotina de hoje.</p> : todayActivities.length ? (
-                <ul className="space-y-3">
-                  {todayActivities.map((activity) => {
-                    const subject = getJoinedRecord(activity.subject);
-                    const title = getStringField(subject, "name") ?? "Estudo livre";
-                    const done = Boolean(activity.completed_at) || activity.status === "completed";
-                    const inProgress = !done && activity.status === "in_progress";
-                    return (
-                      <li key={activity.id} className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 last:border-0 last:pb-0">
-                        <div className="min-w-0">
-                          <p className="break-words text-sm font-bold text-blue-950">{title}</p>
-                          <p className="mt-1 text-xs text-slate-500">{formatDate(activity.planned_for, true)} · {getStringField(getJoinedRecord(activity.plan), "title") ?? "Sem plano associado"}</p>
-                          <span className={`mt-1 inline-flex rounded-full px-2 py-1 text-xs font-semibold ${done ? "bg-emerald-50 text-emerald-800" : inProgress ? "bg-blue-50 text-blue-800" : "bg-amber-50 text-amber-800"}`}>{done ? "Concluída" : inProgress ? "Em andamento" : "Pendente"}</span>
-                        </div>
-                        {activity.study_plan_id ? <Link href={`/aluno/plano-de-estudos/${activity.study_plan_id}#sessao-${activity.id}`} className="shrink-0 text-sm font-bold text-blue-800 underline">Abrir</Link> : <span className="shrink-0 text-xs text-slate-400">Sem plano</span>}
-                      </li>
-                    );
-                  })}
-                </ul>
+                <div className="space-y-4">
+                  {todayGroups.map((group) => group.items.length > 0 && (
+                    <div key={group.key}>
+                      <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">{group.label} ({group.items.length})</h4>
+                      <ul className="space-y-3">
+                        {group.items.map((activity) => {
+                          const subject = getJoinedRecord(activity.subject);
+                          return (
+                            <li key={activity.id} className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 last:border-0 last:pb-0">
+                              <div className="min-w-0">
+                                <p className="break-words text-sm font-bold text-blue-950">{getStringField(subject, "name") ?? "Estudo livre"}</p>
+                                <p className="mt-1 text-xs text-slate-500">{formatDate(activity.planned_for, true)} · {getStringField(getJoinedRecord(activity.plan), "title") ?? "Sem plano associado"}</p>
+                              </div>
+                              {activity.study_plan_id ? <Link href={`/aluno/plano-de-estudos/${activity.study_plan_id}#sessao-${activity.id}`} className="shrink-0 text-sm font-bold text-blue-800 underline">Abrir</Link> : <span className="shrink-0 text-xs text-slate-400">Sem plano</span>}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
               ) : <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Nenhuma atividade programada para hoje.</p>}
             </section>
             <section className="rounded-2xl border border-amber-200 bg-amber-50/50 p-5 shadow-sm" aria-labelledby="rotina-atrasadas">
@@ -298,7 +306,7 @@ async function AlunoContent() {
                           <p className="break-words text-sm font-bold text-blue-950">{getStringField(subject, "name") ?? "Estudo livre"}</p>
                           <p className="mt-1 text-xs text-slate-600">{formatDate(activity.planned_for, true)} · {getStringField(getJoinedRecord(activity.plan), "title") ?? "Sem plano associado"}</p>
                         </div>
-                        {activity.study_plan_id ? <Link href={`/aluno/plano-de-estudos/${activity.study_plan_id}#sessao-${activity.id}`} className="shrink-0 text-sm font-bold text-blue-800 underline">Reagendar</Link> : <span className="shrink-0 text-xs text-slate-400">Sem plano</span>}
+                        {activity.study_plan_id ? <Link href={`/aluno/plano-de-estudos/${activity.study_plan_id}#sessao-${activity.id}`} className="shrink-0 text-sm font-bold text-blue-800 underline">Editar</Link> : <span className="shrink-0 text-xs text-slate-400">Sem plano</span>}
                       </li>
                     );
                   })}
