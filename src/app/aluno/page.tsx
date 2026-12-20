@@ -161,6 +161,7 @@ async function AlunoContent() {
             <a href="#planos" className="hover:text-blue-900">Meus planos</a>
             <Link href="/aluno/agenda" className="hover:text-blue-900">Agenda</Link>
             <Link href="/aluno/desempenho" className="hover:text-blue-900">Desempenho</Link>
+            <Link href="/aluno/provas-anteriores" className="hover:text-blue-900">Provas anteriores</Link>
             <Link href="/concursos" className="hover:text-blue-900">Concursos</Link>
           </nav>
           <LogoutButton />
@@ -423,6 +424,7 @@ async function AlunoContent() {
             <Link href="/aluno/simulados" className="flex min-h-12 items-center justify-between rounded-xl bg-amber-400 px-4 py-3 text-sm font-bold text-blue-950 transition hover:bg-amber-300">Simulados <span aria-hidden="true">→</span></Link>
             <Link href="/aluno/desempenho" className="flex min-h-12 items-center justify-between rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold text-blue-950 transition hover:bg-slate-50">Meu desempenho <span aria-hidden="true">→</span></Link>
             <Link href="/aluno/materiais" className="flex min-h-12 items-center justify-between rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold text-blue-950 transition hover:bg-slate-50">Materiais de estudo <span aria-hidden="true">→</span></Link>
+            <Link href="/aluno/provas-anteriores" className="flex min-h-12 items-center justify-between rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold text-blue-950 transition hover:bg-slate-50">Provas anteriores <span aria-hidden="true">→</span></Link>
             <Link href="/concursos" className="flex min-h-12 items-center justify-between rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold text-blue-950 transition hover:bg-slate-50">Catálogo de concursos <span aria-hidden="true">→</span></Link>
             <Link href="#planos" className="flex min-h-12 items-center justify-between rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold text-blue-950 transition hover:bg-slate-50">Meus planos de estudo <span aria-hidden="true">→</span></Link>
           </nav>
