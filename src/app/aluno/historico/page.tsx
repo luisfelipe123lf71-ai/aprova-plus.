@@ -61,7 +61,7 @@ async function AlunoHistoricoContent({ searchParams }: { searchParams: Promise<P
       : Promise.resolve({ data: null, error: null }),
   ]);
   const matchingIds = matchingQuestions.data?.map((item) => item.id) ?? null;
-  const noMatches = Boolean((subjectFilter || searchTerm) && !matchingIds?.length);
+  const noMatches = Boolean((subjectFilter || searchTerm) && (matchingQuestions.error || !matchingIds?.length));
 
   let query = supabase.from("question_attempts")
     .select("id, question_id, selected_alternative_id, is_correct, answered_at, duration_seconds", { count: "exact" })
@@ -75,6 +75,7 @@ async function AlunoHistoricoContent({ searchParams }: { searchParams: Promise<P
   const rows = (attemptsResult.data ?? []) as Attempt[];
   const total = attemptsResult.count ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (page > totalPages) redirect(pageHref(totalPages, { subject: subjectFilter, result: resultFilter, q: searchTerm }));
   const safePage = Math.min(page, totalPages);
   const questionIds = [...new Set(rows.map((item) => item.question_id))];
   const alternativeIds = [...new Set(rows.map((item) => item.selected_alternative_id).filter((id): id is string => Boolean(id)))];
