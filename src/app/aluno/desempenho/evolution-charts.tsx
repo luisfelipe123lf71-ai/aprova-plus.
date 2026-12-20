@@ -2,7 +2,7 @@
 
 type Point = {
   label: string;
-  value: number;
+  value: number | null;
 };
 
 function EvolutionChart({
@@ -16,19 +16,19 @@ function EvolutionChart({
   points: Point[];
   unit: string;
 }) {
-  const max = Math.max(1, ...points.map((point) => point.value));
+  const max = Math.max(1, ...points.map((point) => point.value ?? 0));
 
   return (
     <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <h3 className="font-bold text-blue-950">{title}</h3>
       <p className="mt-1 text-xs text-slate-500">{description}</p>
-      <div className="mt-5 flex h-44 items-end gap-2 sm:gap-3" role="img" aria-label={`${title}: ${points.map((point) => `${point.label}, ${point.value} ${unit}`).join("; ")}`}>
+      <div className="mt-5 flex h-44 items-end gap-2 sm:gap-3" role="img" aria-label={`${title}: ${points.map((point) => `${point.label}, ${point.value === null ? "sem dados" : `${point.value} ${unit}`}`).join("; ")}`}>
         {points.map((point) => {
-          const height = point.value > 0 ? Math.max(5, (point.value / max) * 100) : 0;
+          const height = point.value !== null && point.value > 0 ? Math.max(5, (point.value / max) * 100) : 0;
           return (
             <div key={point.label} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-2">
               <span className="text-[10px] font-semibold text-slate-600 sm:text-xs">
-                {point.value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}
+                {point.value === null ? "—" : point.value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}
               </span>
               <div className="flex h-28 w-full items-end overflow-hidden rounded-t-md bg-slate-100">
                 <div
@@ -75,7 +75,7 @@ export function EvolutionCharts({
     [...weeklyQuestions, ...weeklyHours, ...monthlyQuestions, ...monthlyHours,
       ...weeklyCorrect, ...weeklyIncorrect, ...weeklyAccuracy,
       ...monthlyCorrect, ...monthlyIncorrect, ...monthlyAccuracy].some(
-      (point) => point.value > 0,
+      (point) => point.value !== null && point.value > 0,
     );
 
   if (!hasData) {
