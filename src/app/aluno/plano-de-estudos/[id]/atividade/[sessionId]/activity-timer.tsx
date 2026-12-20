@@ -48,15 +48,9 @@ export default function ActivityTimer({
   const sendAutomaticPause = useCallback(() => {
     if (pauseSent.current || isCompleted || isCancelled || !startedAt) return;
     pauseSent.current = true;
-    const payload = JSON.stringify({ planId, sessionId });
-    // Use one delivery path. Sending fetch and sendBeacon together creates
-    // competing requests for the same active segment and makes client/server
-    // state harder to reconcile. keepalive allows this request to survive
-    // navigation or page dismissal; the endpoint performs a conditional
-    // update so a retry cannot add the same segment twice.
     void fetch("/api/study-sessions/pause-on-exit", {
       method: "POST",
-      body: payload,
+      body: JSON.stringify({ planId, sessionId, mode: "pause", manual: false }),
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
       keepalive: true,
@@ -69,29 +63,38 @@ export default function ActivityTimer({
     });
   }, [planId, sessionId, startedAt, isCompleted, isCancelled, router]);
 
+  // Heartbeat: o servidor só considera tempo ativo enquanto recebe sinais
+  // regulares desta página. Se o navegador suspender ou encerrar a aba, os
+  // sinais param e a próxima abertura recupera a sessão no último heartbeat.
   useEffect(() => {
     if (isCompleted || isCancelled || isPaused || !startedAt) return;
+    const heartbeat = () => {
+      void fetch("/api/study-sessions/pause-on-exit", {
+        method: "POST",
+        body: JSON.stringify({ planId, sessionId, mode: "heartbeat" }),
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        cache: "no-store",
+      }).catch(() => undefined);
+    };
+    heartbeat();
+    const interval = window.setInterval(heartbeat, 10_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") heartbeat();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [planId, sessionId, startedAt, isCompleted, isCancelled, isPaused]);
 
+  useEffect(() => {
+    if (isCompleted || isCancelled || isPaused || !startedAt) return;
     const handlePageHide = () => sendAutomaticPause();
     const handlePopState = () => sendAutomaticPause();
     const handleVisibility = () => {
-      if (document.visibilityState === "hidden") {
-        sendAutomaticPause();
-      } else if (document.visibilityState === "visible") {
-        // Retry on return: a browser may freeze or discard a keepalive request
-        // while backgrounded. The server update is conditional/idempotent.
-        pauseSent.current = false;
-        sendAutomaticPause();
-        router.refresh();
-      }
-    };
-    const handlePageShow = (event: PageTransitionEvent) => {
-      // Only retry for a page restored from the back-forward cache. A normal
-      // first load must not pause a session that the student just started.
-      if (!event.persisted) return;
-      pauseSent.current = false;
-      sendAutomaticPause();
-      router.refresh();
+      if (document.visibilityState === "hidden") sendAutomaticPause();
     };
     const handleLinkNavigation = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -102,20 +105,17 @@ export default function ActivityTimer({
       const destination = new URL(anchor.href, window.location.href);
       if (destination.origin === window.location.origin && destination.href !== window.location.href) sendAutomaticPause();
     };
-
     window.addEventListener("pagehide", handlePageHide);
-    window.addEventListener("pageshow", handlePageShow);
     window.addEventListener("popstate", handlePopState);
     document.addEventListener("visibilitychange", handleVisibility);
     document.addEventListener("click", handleLinkNavigation, true);
     return () => {
       window.removeEventListener("pagehide", handlePageHide);
-      window.removeEventListener("pageshow", handlePageShow);
       window.removeEventListener("popstate", handlePopState);
       document.removeEventListener("visibilitychange", handleVisibility);
       document.removeEventListener("click", handleLinkNavigation, true);
     };
-  }, [startedAt, isCompleted, isCancelled, isPaused, sendAutomaticPause, router]);
+  }, [startedAt, isCompleted, isCancelled, isPaused, sendAutomaticPause]);
 
   async function pauseImmediately() {
     if (pausePending || pauseSent.current || !startedAt) return;
@@ -125,7 +125,7 @@ export default function ActivityTimer({
     try {
       const response = await fetch("/api/study-sessions/pause-on-exit", {
         method: "POST",
-        body: JSON.stringify({ planId, sessionId }),
+        body: JSON.stringify({ planId, sessionId, mode: "pause", manual: true }),
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
         cache: "no-store",
