@@ -29,7 +29,7 @@ async function PlanoVisaoContent({ params }: { params: Promise<{ id: string }> }
   if (auth.claims.app_metadata?.role === "admin") redirect("/admin");
   const [{ data: plan, error: planError }, { data: sessions, error: sessionsError }] = await Promise.all([
     supabase.from("study_plans").select("id,title,exam_id,start_date,target_date,weekly_goal_minutes,is_active,exam:exams(title)").eq("id", id).eq("user_id", userId).maybeSingle(),
-    supabase.from("study_sessions").select("id,planned_for,status,started_at,completed_at,duration_minutes,activity_type,subject:subjects(name),topic:topics(name)").eq("study_plan_id", id).eq("user_id", userId).order("planned_for", { ascending: true, nullsFirst: false }).limit(500),
+    supabase.from("study_sessions").select("id,subject_id,planned_for,status,started_at,completed_at,duration_minutes,activity_type,subject:subjects(name),topic:topics(name)").eq("study_plan_id", id).eq("user_id", userId).order("planned_for", { ascending: true, nullsFirst: false }).limit(500),
   ]);
   if (planError || !plan) redirect("/aluno?plano=nao-encontrado#planos");
   const all = sessions ?? [];
