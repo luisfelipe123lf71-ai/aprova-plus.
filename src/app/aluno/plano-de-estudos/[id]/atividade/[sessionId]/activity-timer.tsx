@@ -67,7 +67,7 @@ export default function ActivityTimer({
     }).catch(() => {
       pauseSent.current = false;
     });
-  }, [planId, sessionId, startedAt, isCompleted, isCancelled]);
+  }, [planId, sessionId, startedAt, isCompleted, isCancelled, router]);
 
   useEffect(() => {
     if (isCompleted || isCancelled || isPaused || !startedAt) return;
