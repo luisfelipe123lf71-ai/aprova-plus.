@@ -69,6 +69,7 @@ export default function ActivityTimer({
   useEffect(() => {
     if (isCompleted || isCancelled || isPaused || !startedAt) return;
     const heartbeat = () => {
+      if (document.visibilityState !== "visible") return;
       void fetch("/api/study-sessions/pause-on-exit", {
         method: "POST",
         body: JSON.stringify({ planId, sessionId, mode: "heartbeat" }),
@@ -80,7 +81,7 @@ export default function ActivityTimer({
     heartbeat();
     const interval = window.setInterval(heartbeat, 10_000);
     const onVisible = () => {
-      if (document.visibilityState === "visible") heartbeat();
+      if (document.visibilityState === "visible") router.refresh();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
