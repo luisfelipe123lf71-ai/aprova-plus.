@@ -51,18 +51,26 @@ export default function ActivityTimer({
     const payload = JSON.stringify({ planId, sessionId });
     // sendBeacon is designed for page dismissal and carries same-origin cookies.
     // text/plain avoids a non-safelisted content type during browser shutdown.
-    const queued = navigator.sendBeacon(
+    // Send both mechanisms: fetch keepalive provides a normal authenticated
+    // request, while sendBeacon is a second delivery path during page teardown.
+    // The endpoint uses a conditional update, so duplicate arrivals cannot
+    // add the same active time twice.
+    const keepaliveRequest = fetch("/api/study-sessions/pause-on-exit", {
+      method: "POST",
+      body: payload,
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      keepalive: true,
+      cache: "no-store",
+    }).catch(() => null);
+    const beaconQueued = navigator.sendBeacon(
       "/api/study-sessions/pause-on-exit",
       new Blob([payload], { type: "text/plain;charset=UTF-8" }),
     );
-    if (!queued) {
-      void fetch("/api/study-sessions/pause-on-exit", {
-        method: "POST",
-        body: payload,
-        headers: { "Content-Type": "text/plain;charset=UTF-8" },
-        credentials: "same-origin",
-        keepalive: true,
-      }).catch(() => { pauseSent.current = false; });
+    if (!beaconQueued) {
+      void keepaliveRequest.then((response) => {
+        if (!response?.ok) pauseSent.current = false;
+      });
     }
   }, [planId, sessionId, startedAt, isCompleted, isCancelled]);
 
