@@ -79,7 +79,7 @@ export default function ActivityTimer({
       }).catch(() => undefined);
     };
     heartbeat();
-    const interval = window.setInterval(heartbeat, 10_000);
+    const interval = window.setInterval(heartbeat, 5_000);
     const onVisible = () => {
       if (document.visibilityState === "visible") router.refresh();
     };
