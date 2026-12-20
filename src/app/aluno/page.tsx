@@ -29,6 +29,34 @@ function formatDate(value: unknown, withTime = false): string {
     timeZone: "America/Manaus",
   });
 }
+function getManausDateKey(date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Manaus", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+function shiftDateKey(value: string, days: number): string {
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+  return date.toISOString().slice(0, 10);
+}
+function getWeekStartKey(value: string): string {
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const daysSinceMonday = (date.getUTCDay() + 6) % 7;
+  return shiftDateKey(value, -daysSinceMonday);
+}
+function manausStartOfDay(value: string): string {
+  return new Date(`${value}T00:00:00-04:00`).toISOString();
+}
+function formatMinutes(value: number): string {
+  const hours = Math.floor(value / 60);
+  const minutes = value % 60;
+  if (hours && minutes) return `${hours}h ${minutes}min`;
+  if (hours) return `${hours}h`;
+  return `${minutes}min`;
+}
 async function getCompletedMinutes(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string,
@@ -68,18 +96,47 @@ async function AlunoContent() {
   if (authData.claims.app_metadata?.role === "admin") redirect("/admin");
 
   const userId = authData.claims.sub;
-  const now = new Date().toISOString();
-  const [plansResult, completedResult, activitiesResult] = await Promise.all([
+  const nowDate = new Date();
+  const now = nowDate.toISOString();
+  const todayKey = getManausDateKey(nowDate);
+  const tomorrowKey = shiftDateKey(todayKey, 1);
+  const weekStartKey = getWeekStartKey(todayKey);
+  const nextWeekKey = shiftDateKey(weekStartKey, 7);
+  const todayStart = manausStartOfDay(todayKey);
+  const tomorrowStart = manausStartOfDay(tomorrowKey);
+  const weekStart = manausStartOfDay(weekStartKey);
+  const nextWeekStart = manausStartOfDay(nextWeekKey);
+  const activityFields = "id, planned_for, subject_id, study_plan_id, activity_type, status, completed_at, subject:subjects(name), plan:study_plans(title)";
+  const [plansResult, completedResult, activitiesResult, weeklySessionsResult, todayActivitiesResult, overdueActivitiesResult] = await Promise.all([
     supabase.from("study_plans").select("*, exam:exams(id, title, status, registration_ends_at, exam_date)").eq("user_id", userId),
     getCompletedMinutes(supabase, userId),
-    supabase.from("study_sessions").select("id, planned_for, subject_id, study_plan_id, activity_type, status, subject:subjects(name), plan:study_plans(title)")
+    supabase.from("study_sessions").select(activityFields)
       .eq("user_id", userId).is("completed_at", null).gt("planned_for", now)
       .or("status.is.null,status.neq.cancelled")
       .order("planned_for", { ascending: true }).limit(5),
+    supabase.from("study_sessions").select("study_plan_id, duration_minutes")
+      .eq("user_id", userId).not("completed_at", "is", null)
+      .gte("completed_at", weekStart).lt("completed_at", nextWeekStart).limit(2000),
+    supabase.from("study_sessions").select(activityFields)
+      .eq("user_id", userId).gte("planned_for", todayStart).lt("planned_for", tomorrowStart)
+      .or("status.is.null,status.neq.cancelled")
+      .order("planned_for", { ascending: true }).limit(100),
+    supabase.from("study_sessions").select(activityFields)
+      .eq("user_id", userId).lt("planned_for", todayStart).is("completed_at", null)
+      .or("status.is.null,status.eq.pending,status.eq.in_progress")
+      .order("planned_for", { ascending: true }).limit(50),
   ]);
 
   const plans = plansResult.data ?? [];
   const activities = activitiesResult.data ?? [];
+  const todayActivities = todayActivitiesResult.data ?? [];
+  const overdueActivities = overdueActivitiesResult.data ?? [];
+  const weeklyMinutesByPlan = new Map<string, number>();
+  for (const session of weeklySessionsResult.data ?? []) {
+    if (!session.study_plan_id || typeof session.duration_minutes !== "number" || !Number.isFinite(session.duration_minutes) || session.duration_minutes < 0) continue;
+    weeklyMinutesByPlan.set(session.study_plan_id, (weeklyMinutesByPlan.get(session.study_plan_id) ?? 0) + session.duration_minutes);
+  }
+  const plansWithWeeklyGoals = plans.filter((plan) => plan.is_active && typeof plan.weekly_goal_minutes === "number" && plan.weekly_goal_minutes > 0);
   const examsById = new Map<string, JoinedRecord>();
   for (const plan of plans) {
     const exam = getJoinedRecord(plan.exam);
@@ -154,6 +211,100 @@ async function AlunoContent() {
               <p className="mt-3 text-xl font-extrabold text-blue-950">Meu desempenho</p>
               <p className="mt-1 text-sm text-blue-800">Confira seus resultados e identifique onde avançar.</p>
             </Link>
+          </div>
+        </section>
+
+        <section id="rotina" className="space-y-6 scroll-mt-24">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-600">Planejamento e consistência</p>
+            <h2 className="mt-1 text-xl font-extrabold text-blue-950 sm:text-2xl">Metas da semana</h2>
+            <p className="mt-1 text-sm text-slate-600">Acompanhe o tempo registrado nas atividades concluídas entre segunda-feira e domingo.</p>
+          </div>
+          {weeklySessionsResult.error ? (
+            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">Não foi possível calcular suas metas semanais.</p>
+          ) : plansWithWeeklyGoals.length ? (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {plansWithWeeklyGoals.map((plan) => {
+                const goal = plan.weekly_goal_minutes as number;
+                const realized = weeklyMinutesByPlan.get(plan.id) ?? 0;
+                const percentage = Math.min(100, Math.round((realized / goal) * 100));
+                return (
+                  <article key={plan.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <p className="break-words font-bold text-blue-950">{plan.title || "Plano de estudos"}</p>
+                    <div className="mt-4 flex items-end justify-between gap-2">
+                      <p className="text-2xl font-extrabold text-blue-950">{formatMinutes(realized)}</p>
+                      <p className="text-sm font-semibold text-slate-600">de {formatMinutes(goal)}</p>
+                    </div>
+                    <div className="mt-3 h-3 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={`Progresso semanal de ${plan.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentage}>
+                      <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${percentage}%` }} />
+                    </div>
+                    <div className="mt-2 flex justify-between gap-2 text-xs text-slate-600">
+                      <span>{percentage}% concluído</span>
+                      <span>{formatMinutes(Math.max(0, goal - realized))} restantes</span>
+                    </div>
+                    <Link href={`/aluno/plano-de-estudos/${plan.id}`} className="mt-4 inline-flex min-h-10 items-center text-sm font-bold text-blue-800 underline">Abrir plano</Link>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-600">Defina uma meta semanal em um plano ativo para acompanhar seu progresso aqui.</p>
+          )}
+          <div className="grid gap-5 lg:grid-cols-2">
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="rotina-hoje">
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <div>
+                  <h3 id="rotina-hoje" className="text-lg font-extrabold text-blue-950">Rotina de hoje</h3>
+                  <p className="text-xs text-slate-500">{formatDate(todayKey)}</p>
+                </div>
+                <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-800">{todayActivities.length} atividade(s)</span>
+              </div>
+              {todayActivitiesResult.error ? <p role="alert" className="text-sm text-red-700">Não foi possível carregar sua rotina de hoje.</p> : todayActivities.length ? (
+                <ul className="space-y-3">
+                  {todayActivities.map((activity) => {
+                    const subject = getJoinedRecord(activity.subject);
+                    const title = getStringField(subject, "name") ?? "Estudo livre";
+                    const done = Boolean(activity.completed_at) || activity.status === "completed";
+                    const inProgress = !done && activity.status === "in_progress";
+                    return (
+                      <li key={activity.id} className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 last:border-0 last:pb-0">
+                        <div className="min-w-0">
+                          <p className="break-words text-sm font-bold text-blue-950">{title}</p>
+                          <p className="mt-1 text-xs text-slate-500">{formatDate(activity.planned_for, true)} · {getStringField(getJoinedRecord(activity.plan), "title") ?? "Sem plano associado"}</p>
+                          <span className={`mt-1 inline-flex rounded-full px-2 py-1 text-xs font-semibold ${done ? "bg-emerald-50 text-emerald-800" : inProgress ? "bg-blue-50 text-blue-800" : "bg-amber-50 text-amber-800"}`}>{done ? "Concluída" : inProgress ? "Em andamento" : "Pendente"}</span>
+                        </div>
+                        {activity.study_plan_id ? <Link href={`/aluno/plano-de-estudos/${activity.study_plan_id}#sessao-${activity.id}`} className="shrink-0 text-sm font-bold text-blue-800 underline">Abrir</Link> : <span className="shrink-0 text-xs text-slate-400">Sem plano</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Nenhuma atividade programada para hoje.</p>}
+            </section>
+            <section className="rounded-2xl border border-amber-200 bg-amber-50/50 p-5 shadow-sm" aria-labelledby="rotina-atrasadas">
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <div>
+                  <h3 id="rotina-atrasadas" className="text-lg font-extrabold text-blue-950">Atividades atrasadas</h3>
+                  <p className="text-xs text-slate-500">Pendências anteriores a hoje</p>
+                </div>
+                <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">{overdueActivities.length}</span>
+              </div>
+              {overdueActivitiesResult.error ? <p role="alert" className="text-sm text-red-700">Não foi possível carregar as atividades atrasadas.</p> : overdueActivities.length ? (
+                <ul className="space-y-3">
+                  {overdueActivities.map((activity) => {
+                    const subject = getJoinedRecord(activity.subject);
+                    return (
+                      <li key={activity.id} className="flex items-start justify-between gap-3 border-b border-amber-100 pb-3 last:border-0 last:pb-0">
+                        <div className="min-w-0">
+                          <p className="break-words text-sm font-bold text-blue-950">{getStringField(subject, "name") ?? "Estudo livre"}</p>
+                          <p className="mt-1 text-xs text-slate-600">{formatDate(activity.planned_for, true)} · {getStringField(getJoinedRecord(activity.plan), "title") ?? "Sem plano associado"}</p>
+                        </div>
+                        {activity.study_plan_id ? <Link href={`/aluno/plano-de-estudos/${activity.study_plan_id}#sessao-${activity.id}`} className="shrink-0 text-sm font-bold text-blue-800 underline">Reagendar</Link> : <span className="shrink-0 text-xs text-slate-400">Sem plano</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : <p className="rounded-xl bg-white p-4 text-sm text-slate-600">Você não tem atividades atrasadas. Ótimo trabalho!</p>}
+            </section>
           </div>
         </section>
 
