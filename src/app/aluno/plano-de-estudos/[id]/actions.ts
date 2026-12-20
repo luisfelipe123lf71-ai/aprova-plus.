@@ -299,8 +299,11 @@ export async function startStudySession(formData: FormData) {
     .select("id, status, started_at, completed_at")
     .eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).maybeSingle();
   if (sessionError || !session) redirect("/aluno#planos");
+  if (session.status === "cancelled") {
+    redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=atividade-cancelada`);
+  }
   if (session.completed_at || session.status === "completed") {
-    redirect(`/aluno/plano-de-estudos/${planId}#sessao-${sessionId}`);
+    redirect(`/aluno/plano-de-estudos/${planId}/atividade/${sessionId}`);
   }
 
   const { error } = await supabase.from("study_sessions").update({
@@ -308,5 +311,5 @@ export async function startStudySession(formData: FormData) {
     started_at: session.started_at ?? new Date().toISOString(),
   }).eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId);
   if (error) redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=iniciar`);
-  redirect(`/aluno/plano-de-estudos/${planId}#sessao-${sessionId}`);
+  redirect(`/aluno/plano-de-estudos/${planId}/atividade/${sessionId}`);
 }
