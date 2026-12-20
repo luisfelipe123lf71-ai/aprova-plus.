@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
-import { completeStudySession, pauseStudySession, resumeStudySession } from "../../actions";
+import { completeStudySession, resumeStudySession } from "../../actions";
 
 function formatElapsed(totalSeconds: number) {
   const safeSeconds = Math.max(0, Math.floor(totalSeconds));
@@ -23,6 +23,7 @@ export default function ActivityTimer({
   const router = useRouter();
   const [now, setNow] = useState(() => Date.now());
   const [pausePending, setPausePending] = useState(false);
+  const [pauseError, setPauseError] = useState(false);
   const pauseSent = useRef(false);
   const isPaused = (Boolean(pausedAt) && !startedAt && !isCompleted) || pausePending;
   const activeStart = startedAt ? Date.parse(startedAt) : Number.NaN;
@@ -39,34 +40,42 @@ export default function ActivityTimer({
   }, [isCompleted, isCancelled, isPaused, startedAt]);
 
   useEffect(() => {
-    pauseSent.current = false;
+    pauseSent.current = Boolean(pausedAt && !startedAt);
     setPausePending(false);
+    setPauseError(false);
   }, [startedAt, pausedAt]);
+
+  const sendAutomaticPause = useCallback(() => {
+    if (pauseSent.current || isCompleted || isCancelled || !startedAt) return;
+    pauseSent.current = true;
+    const payload = JSON.stringify({ planId, sessionId });
+    // sendBeacon is designed for page dismissal and carries same-origin cookies.
+    // text/plain avoids a non-safelisted content type during browser shutdown.
+    const queued = navigator.sendBeacon(
+      "/api/study-sessions/pause-on-exit",
+      new Blob([payload], { type: "text/plain;charset=UTF-8" }),
+    );
+    if (!queued) {
+      void fetch("/api/study-sessions/pause-on-exit", {
+        method: "POST",
+        body: payload,
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        credentials: "same-origin",
+        keepalive: true,
+      }).catch(() => { pauseSent.current = false; });
+    }
+  }, [planId, sessionId, startedAt, isCompleted, isCancelled]);
 
   useEffect(() => {
     if (isCompleted || isCancelled || isPaused || !startedAt) return;
-
-    const sendAutomaticPause = () => {
-      if (pauseSent.current) return;
-      pauseSent.current = true;
-      const payload = new Blob([JSON.stringify({ planId, sessionId })], { type: "application/json" });
-      const sent = navigator.sendBeacon("/api/study-sessions/pause-on-exit", payload);
-      if (!sent) {
-        void fetch("/api/study-sessions/pause-on-exit", {
-          method: "POST",
-          body: JSON.stringify({ planId, sessionId }),
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          keepalive: true,
-        }).catch(() => { pauseSent.current = false; });
-      }
-    };
 
     const handlePageHide = () => sendAutomaticPause();
     const handlePopState = () => sendAutomaticPause();
     const handleVisibility = () => {
       if (document.visibilityState === "hidden") sendAutomaticPause();
-      else if (document.visibilityState === "visible" && pauseSent.current) router.refresh();
+    };
+    const handlePageShow = () => {
+      if (pauseSent.current) router.refresh();
     };
     const handleLinkNavigation = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -79,18 +88,42 @@ export default function ActivityTimer({
     };
 
     window.addEventListener("pagehide", handlePageHide);
-    window.addEventListener("beforeunload", handlePageHide);
+    window.addEventListener("pageshow", handlePageShow);
     window.addEventListener("popstate", handlePopState);
     document.addEventListener("visibilitychange", handleVisibility);
     document.addEventListener("click", handleLinkNavigation, true);
     return () => {
       window.removeEventListener("pagehide", handlePageHide);
-      window.removeEventListener("beforeunload", handlePageHide);
+      window.removeEventListener("pageshow", handlePageShow);
       window.removeEventListener("popstate", handlePopState);
       document.removeEventListener("visibilitychange", handleVisibility);
       document.removeEventListener("click", handleLinkNavigation, true);
     };
-  }, [planId, sessionId, startedAt, isCompleted, isCancelled, isPaused, router]);
+  }, [startedAt, isCompleted, isCancelled, isPaused, sendAutomaticPause, router]);
+
+  async function pauseImmediately() {
+    if (pausePending || pauseSent.current || !startedAt) return;
+    pauseSent.current = true;
+    setPausePending(true);
+    setPauseError(false);
+    try {
+      const response = await fetch("/api/study-sessions/pause-on-exit", {
+        method: "POST",
+        body: JSON.stringify({ planId, sessionId }),
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.ok) throw new Error("Não foi possível salvar a pausa.");
+      router.refresh();
+    } catch {
+      pauseSent.current = false;
+      setPausePending(false);
+      setPauseError(true);
+      setNow(Date.now());
+    }
+  }
 
   function confirmCompletion(event: FormEvent<HTMLFormElement>) {
     if (!window.confirm("Deseja realmente concluir esta atividade? O tempo efetivamente estudado será registrado.")) event.preventDefault();
@@ -108,6 +141,7 @@ export default function ActivityTimer({
               : isPaused ? "Cronômetro pausado. O tempo não avança enquanto você estiver fora."
               : "Cronômetro em andamento. Pause quando interromper seus estudos."}
           </p>
+          {pauseError && <p role="alert" className="mt-2 text-xs font-semibold text-red-700">Não foi possível salvar a pausa. Tente novamente.</p>}
         </div>
         {!isCompleted && !isCancelled && (
           <div className="flex flex-wrap gap-2">
@@ -122,11 +156,7 @@ export default function ActivityTimer({
                 </form>
               )
             ) : (
-              <form action={pauseStudySession} onSubmit={() => { setPausePending(true); pauseSent.current = true; }}>
-                <input type="hidden" name="plan_id" value={planId} />
-                <input type="hidden" name="session_id" value={sessionId} />
-                <button type="submit" disabled={pausePending} className="min-h-12 rounded-xl border border-blue-300 bg-white px-5 py-3 text-sm font-bold text-blue-900 hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 disabled:opacity-70">{pausePending ? "Pausando..." : "Pausar"}</button>
-              </form>
+              <button type="button" onClick={pauseImmediately} disabled={pausePending} className="min-h-12 rounded-xl border border-blue-300 bg-white px-5 py-3 text-sm font-bold text-blue-900 hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 disabled:opacity-70">{pausePending ? "Pausando..." : "Pausar"}</button>
             )}
             <form action={completeStudySession} onSubmit={confirmCompletion}>
               <input type="hidden" name="plan_id" value={planId} />
