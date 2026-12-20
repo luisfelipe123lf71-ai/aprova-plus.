@@ -53,14 +53,28 @@ export function EvolutionCharts({
   weeklyHours,
   monthlyQuestions,
   monthlyHours,
+  weeklyCorrect,
+  weeklyIncorrect,
+  weeklyAccuracy,
+  monthlyCorrect,
+  monthlyIncorrect,
+  monthlyAccuracy,
 }: {
   weeklyQuestions: Point[];
   weeklyHours: Point[];
   monthlyQuestions: Point[];
   monthlyHours: Point[];
+  weeklyCorrect: Point[];
+  weeklyIncorrect: Point[];
+  weeklyAccuracy: Point[];
+  monthlyCorrect: Point[];
+  monthlyIncorrect: Point[];
+  monthlyAccuracy: Point[];
 }) {
   const hasData =
-    [...weeklyQuestions, ...weeklyHours, ...monthlyQuestions, ...monthlyHours].some(
+    [...weeklyQuestions, ...weeklyHours, ...monthlyQuestions, ...monthlyHours,
+      ...weeklyCorrect, ...weeklyIncorrect, ...weeklyAccuracy,
+      ...monthlyCorrect, ...monthlyIncorrect, ...monthlyAccuracy].some(
       (point) => point.value > 0,
     );
 
@@ -78,6 +92,9 @@ export function EvolutionCharts({
         <h3 className="mb-3 text-lg font-bold text-blue-950">Últimas 8 semanas</h3>
         <div className="grid gap-4 lg:grid-cols-2">
           <EvolutionChart title="Questões respondidas" description="Volume de tentativas por semana." points={weeklyQuestions} unit="questões" />
+          <EvolutionChart title="Acertos" description="Respostas corretas por semana." points={weeklyCorrect} unit="acertos" />
+          <EvolutionChart title="Erros" description="Respostas incorretas por semana." points={weeklyIncorrect} unit="erros" />
+          <EvolutionChart title="Aproveitamento" description="Percentual de acertos entre as respostas avaliadas." points={weeklyAccuracy} unit="%" />
           <EvolutionChart title="Tempo de estudo" description="Horas registradas em atividades concluídas." points={weeklyHours} unit="horas" />
         </div>
       </div>
@@ -85,6 +102,9 @@ export function EvolutionCharts({
         <h3 className="mb-3 text-lg font-bold text-blue-950">Últimos 6 meses</h3>
         <div className="grid gap-4 lg:grid-cols-2">
           <EvolutionChart title="Questões respondidas" description="Volume de tentativas por mês." points={monthlyQuestions} unit="questões" />
+          <EvolutionChart title="Acertos" description="Respostas corretas por mês." points={monthlyCorrect} unit="acertos" />
+          <EvolutionChart title="Erros" description="Respostas incorretas por mês." points={monthlyIncorrect} unit="erros" />
+          <EvolutionChart title="Aproveitamento" description="Percentual de acertos entre as respostas avaliadas." points={monthlyAccuracy} unit="%" />
           <EvolutionChart title="Tempo de estudo" description="Horas registradas em atividades concluídas." points={monthlyHours} unit="horas" />
         </div>
       </div>
