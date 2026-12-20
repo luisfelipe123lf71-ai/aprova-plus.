@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { completeStudySession, pauseStudySession, resumeStudySession } from "../../actions";
 
@@ -19,6 +20,7 @@ export default function ActivityTimer({
   durationSeconds: number; durationMinutes: number | null; completedAt: string | null;
   isCompleted: boolean; isCancelled: boolean;
 }) {
+  const router = useRouter();
   const [now, setNow] = useState(() => Date.now());
   const [pausePending, setPausePending] = useState(false);
   const pauseSent = useRef(false);
@@ -64,6 +66,7 @@ export default function ActivityTimer({
     const handlePopState = () => sendAutomaticPause();
     const handleVisibility = () => {
       if (document.visibilityState === "hidden") sendAutomaticPause();
+      else if (document.visibilityState === "visible" && pauseSent.current) router.refresh();
     };
     const handleLinkNavigation = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -87,7 +90,7 @@ export default function ActivityTimer({
       document.removeEventListener("visibilitychange", handleVisibility);
       document.removeEventListener("click", handleLinkNavigation, true);
     };
-  }, [planId, sessionId, startedAt, isCompleted, isCancelled, isPaused]);
+  }, [planId, sessionId, startedAt, isCompleted, isCancelled, isPaused, router]);
 
   function confirmCompletion(event: FormEvent<HTMLFormElement>) {
     if (!window.confirm("Deseja realmente concluir esta atividade? O tempo efetivamente estudado será registrado.")) event.preventDefault();
