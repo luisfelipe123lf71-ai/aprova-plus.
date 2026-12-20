@@ -221,7 +221,7 @@ async function AdminQuestoesContent({
       if (deleteError) adminRedirect("/admin/questoes?resultado=alternativas-erro");
     }
 
-    if (mockExamId) {
+    if (mockExamId && isPublished) {
       const { data: mock, error: mockError } = await client.from("mock_exams")
         .select("id,exam_id").eq("id", mockExamId).maybeSingle();
       if (mockError || !mock || mock.exam_id !== examId) adminRedirect("/admin/questoes?resultado=contexto-invalido");
@@ -239,7 +239,7 @@ async function AdminQuestoesContent({
       }
     }
 
-    if (pastExamId) {
+    if (pastExamId && isPublished) {
       const { data: pastExam, error: pastExamError } = await client.from("past_exams")
         .select("id,exam_id").eq("id", pastExamId).maybeSingle();
       if (pastExamError || !pastExam || pastExam.exam_id !== examId) adminRedirect("/admin/questoes?resultado=contexto-invalido");
@@ -262,7 +262,7 @@ async function AdminQuestoesContent({
 
     const contextQuery = mockExamId ? "&exam_id=" + examId + "&mock_exam_id=" + mockExamId :
       pastExamId ? "&exam_id=" + examId + "&past_exam_id=" + pastExamId : "";
-    adminRedirect("/admin/questoes?resultado=salvo" + contextQuery);
+    adminRedirect("/admin/questoes?resultado=" + ((mockExamId || pastExamId) && !isPublished ? "rascunho" : "salvo") + contextQuery);
   }
 
   async function deleteQuestion(formData: FormData) {
@@ -310,7 +310,8 @@ async function AdminQuestoesContent({
   }
 
   const messages: Record<string, string> = {
-    salvo: "Questão salva. O gabarito foi atualizado.",
+    salvo: "Questão salva. O gabarito foi atualizado e o vínculo foi incluído quando aplicável.",
+    rascunho: "Questão salva como rascunho. Publique-a para disponibilizá-la aos alunos e incluí-la no simulado ou prova anterior.",
     excluida: "Questão excluída com sucesso.",
     "erro-excluir": "Não foi possível excluir a questão. Ela pode estar vinculada a tentativas ou provas anteriores.",
     "dados-invalidos": "Preencha o enunciado, as alternativas A–D e escolha um gabarito válido. A alternativa E é opcional.",
