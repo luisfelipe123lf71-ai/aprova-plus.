@@ -127,6 +127,7 @@ export async function saveStudySession(formData: FormData) {
       paused_at: status === "in_progress" && previousStatus === "in_progress" ? existing.paused_at : null,
       completed_at: status === "completed" ? (previousStatus === "completed" ? existing.completed_at ?? now : now) : null,
       duration_minutes: durationMinutes,
+      last_activity_at: status === "in_progress" && startedAt ? now : null,
     };
 
     const { error } = await supabase.from("study_sessions").update({ ...values, ...timestamps })
@@ -135,10 +136,10 @@ export async function saveStudySession(formData: FormData) {
   } else {
     const now = new Date().toISOString();
     const timestamps = status === "completed"
-      ? { started_at: now, completed_at: now, duration_minutes: 0 }
+      ? { started_at: now, completed_at: now, duration_minutes: 0, last_activity_at: null }
       : status === "in_progress"
-        ? { started_at: now, completed_at: null, duration_minutes: null }
-        : { started_at: null, completed_at: null, duration_minutes: null };
+        ? { started_at: now, completed_at: null, duration_minutes: null, last_activity_at: now }
+        : { started_at: null, completed_at: null, duration_minutes: null, last_activity_at: null };
     const { error } = await supabase.from("study_sessions").insert({ ...values, ...timestamps, user_id: userId });
     if (error) redirect(`/aluno/plano-de-estudos/${planId}?resultado=erro`);
   }
@@ -309,6 +310,7 @@ export async function startStudySession(formData: FormData) {
     status: "in_progress",
     started_at: new Date().toISOString(),
     paused_at: null,
+    last_activity_at: new Date().toISOString(),
   }).eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).is("started_at", null).is("paused_at", null);
   if (error) redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=iniciar`);
   redirect(`/aluno/plano-de-estudos/${planId}/atividade/${sessionId}`);
@@ -335,6 +337,7 @@ export async function pauseStudySession(formData: FormData) {
     duration_seconds: Math.max(0, session.duration_seconds ?? 0) + segmentSeconds,
     started_at: null,
     paused_at: now.toISOString(),
+    last_activity_at: now.toISOString(),
   }).eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId)
     .eq("status", "in_progress").eq("started_at", session.started_at).is("completed_at", null)
     .select("id").maybeSingle();
@@ -358,6 +361,7 @@ export async function resumeStudySession(formData: FormData) {
   const { data: updated, error } = await supabase.from("study_sessions").update({
     started_at: new Date().toISOString(),
     paused_at: null,
+    last_activity_at: new Date().toISOString(),
   }).eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId)
     .eq("status", "in_progress").eq("paused_at", session.paused_at).is("started_at", null)
     .select("id").maybeSingle();
@@ -372,7 +376,7 @@ export async function completeStudySession(formData: FormData) {
   if (!uuidPattern.test(planId) || !uuidPattern.test(sessionId)) redirect("/aluno#planos");
 
   const { data: session, error: sessionError } = await supabase.from("study_sessions")
-    .select("id, status, started_at, paused_at, completed_at, duration_seconds")
+    .select("id, status, started_at, paused_at, last_activity_at, completed_at, duration_seconds")
     .eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).maybeSingle();
   if (sessionError || !session) redirect("/aluno#planos");
   const activityUrl = `/aluno/plano-de-estudos/${planId}/atividade/${sessionId}`;
@@ -385,14 +389,17 @@ export async function completeStudySession(formData: FormData) {
   if (session.started_at) {
     const startedAt = Date.parse(session.started_at);
     if (!Number.isFinite(startedAt)) redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=tempo-invalido`);
-    elapsedSeconds += Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+    const lastActivityAt = session.last_activity_at ? Date.parse(session.last_activity_at) : Number.NaN;
+    const heartbeatIsStale = Number.isFinite(lastActivityAt) && Date.now() - lastActivityAt > 15_000;
+    const stoppedAt = heartbeatIsStale ? lastActivityAt : Date.now();
+    elapsedSeconds += Math.max(0, Math.floor((stoppedAt - startedAt) / 1000));
   }
   const completedAt = new Date().toISOString();
   const durationMinutes = Math.round(elapsedSeconds / 60);
   let update = supabase.from("study_sessions").update({
     status: "completed", completed_at: completedAt,
     duration_seconds: elapsedSeconds, duration_minutes: durationMinutes,
-    started_at: null, paused_at: null,
+    started_at: null, paused_at: null, last_activity_at: null,
   }).eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId)
     .eq("status", "in_progress").is("completed_at", null);
   update = session.started_at
