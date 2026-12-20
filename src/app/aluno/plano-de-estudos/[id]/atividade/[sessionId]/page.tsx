@@ -52,11 +52,45 @@ async function ExecutarAtividadeContent({
   const [{ data: plan, error: planError }, { data: session, error: sessionError }] = await Promise.all([
     supabase.from("study_plans").select("id,title,exam_id").eq("id", planId).eq("user_id", userId).maybeSingle(),
     supabase.from("study_sessions")
-      .select("id,study_plan_id,subject_id,topic_id,planned_for,started_at,paused_at,duration_seconds,completed_at,duration_minutes,notes,activity_type,status,question_count,subject:subjects(name),topic:topics(name)")
+      .select("id,study_plan_id,subject_id,topic_id,planned_for,started_at,paused_at,last_activity_at,duration_seconds,completed_at,duration_minutes,notes,activity_type,status,question_count,subject:subjects(name),topic:topics(name)")
       .eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).maybeSingle(),
   ]);
   if (planError || !plan) redirect("/aluno#planos");
   if (sessionError || !session) redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=atividade`);
+
+  let activeSession = session;
+  if (activeSession.status === "in_progress" && activeSession.started_at && activeSession.last_activity_at) {
+    const startedAtMs = Date.parse(activeSession.started_at);
+    const lastActivityMs = Date.parse(activeSession.last_activity_at);
+    const staleAfterMs = 35_000;
+    if (Number.isFinite(startedAtMs) && Number.isFinite(lastActivityMs) && Date.now() - lastActivityMs > staleAfterMs) {
+      const heartbeatAt = activeSession.last_activity_at;
+      const recoveredSeconds = Math.max(0, Math.floor((lastActivityMs - startedAtMs) / 1000));
+      const { data: recovered } = await supabase.from("study_sessions").update({
+        duration_seconds: Math.max(0, activeSession.duration_seconds ?? 0) + recoveredSeconds,
+        started_at: null,
+        paused_at: heartbeatAt,
+        last_activity_at: heartbeatAt,
+      }).eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId)
+        .eq("status", "in_progress").eq("started_at", activeSession.started_at)
+        .eq("last_activity_at", heartbeatAt).is("completed_at", null)
+        .select("id").maybeSingle();
+
+      if (recovered) {
+        activeSession = {
+          ...activeSession,
+          started_at: null,
+          paused_at: heartbeatAt,
+          duration_seconds: Math.max(0, activeSession.duration_seconds ?? 0) + recoveredSeconds,
+        };
+      } else {
+        const { data: latest } = await supabase.from("study_sessions")
+          .select("started_at,paused_at,last_activity_at,duration_seconds,status")
+          .eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).maybeSingle();
+        if (latest) activeSession = { ...activeSession, ...latest };
+      }
+    }
+  }
 
   const [{ data: materialLinks, error: materialError }, { data: questionLinks, error: questionLinkError }] = await Promise.all([
     supabase.from("study_session_materials")
@@ -107,10 +141,10 @@ async function ExecutarAtividadeContent({
   })).filter((question) => question.alternatives.length >= 2);
 
   const loadError = materialError || questionLinkError || questionLoadError || subjectError;
-  const subject = relation(session.subject);
-  const topic = relation(session.topic);
-  const isCompleted = Boolean(session.completed_at) || session.status === "completed";
-  const isCancelled = session.status === "cancelled";
+  const subject = relation(activeSession.subject);
+  const topic = relation(activeSession.topic);
+  const isCompleted = Boolean(activeSession.completed_at) || activeSession.status === "completed";
+  const isCancelled = activeSession.status === "cancelled";
 
   return <main className="min-h-screen bg-slate-50 text-slate-900">
     <header className="border-b border-slate-200 bg-white">
@@ -125,29 +159,29 @@ async function ExecutarAtividadeContent({
         <h1 className="mt-2 text-2xl font-extrabold text-blue-950">{plan.title}</h1>
         <h2 className="mt-4 text-xl font-bold text-slate-900">{subject?.name ?? "Estudo livre"}{topic?.name ? ` · ${topic.name}` : ""}</h2>
         <div className="mt-3 flex flex-wrap gap-2 text-sm text-slate-600">
-          <span className="rounded-full bg-blue-50 px-3 py-1 font-semibold text-blue-900">{activityLabels[session.activity_type ?? "general"] ?? "Estudo geral"}</span>
-          <span className="rounded-full bg-slate-100 px-3 py-1">{isCompleted ? "Concluída" : isCancelled ? "Cancelada" : session.status === "in_progress" ? "Em andamento" : "Pendente"}</span>
-          <span className="px-1 py-1">{dateLabel(session.planned_for)}</span>
+          <span className="rounded-full bg-blue-50 px-3 py-1 font-semibold text-blue-900">{activityLabels[activeSession.activity_type ?? "general"] ?? "Estudo geral"}</span>
+          <span className="rounded-full bg-slate-100 px-3 py-1">{isCompleted ? "Concluída" : isCancelled ? "Cancelada" : activeSession.status === "in_progress" ? "Em andamento" : "Pendente"}</span>
+          <span className="px-1 py-1">{dateLabel(activeSession.planned_for)}</span>
         </div>
-        {session.notes && <div className="mt-5 rounded-xl bg-slate-50 p-4"><h3 className="font-bold text-slate-800">Orientações da atividade</h3><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{session.notes}</p></div>}
+        {activeSession.notes && <div className="mt-5 rounded-xl bg-slate-50 p-4"><h3 className="font-bold text-slate-800">Orientações da atividade</h3><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{activeSession.notes}</p></div>}
         {isCancelled && <p role="alert" className="mt-4 rounded-xl bg-slate-100 p-4 text-sm text-slate-700">Esta atividade foi cancelada e não pode ser executada.</p>}
         {isCompleted && <p className="mt-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">Esta atividade já foi concluída. Você pode consultar os conteúdos e revisar as questões.</p>}
       </div>
 
-      {(session.started_at || session.paused_at || isCompleted || isCancelled) && (
+      {(activeSession.started_at || activeSession.paused_at || isCompleted || isCancelled) && (
         <ActivityTimer
           planId={planId}
           sessionId={sessionId}
-          startedAt={session.started_at}
-          pausedAt={session.paused_at}
-          durationSeconds={session.duration_seconds ?? 0}
-          completedAt={session.completed_at}
-          durationMinutes={session.duration_minutes}
+          startedAt={activeSession.started_at}
+          pausedAt={activeSession.paused_at}
+          durationSeconds={activeSession.duration_seconds ?? 0}
+          completedAt={activeSession.completed_at}
+          durationMinutes={activeSession.duration_minutes}
           isCompleted={isCompleted}
           isCancelled={isCancelled}
         />
       )}
-      {!session.started_at && !session.paused_at && !isCompleted && !isCancelled && (
+      {!activeSession.started_at && !activeSession.paused_at && !isCompleted && !isCancelled && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           O cronômetro ainda não foi iniciado. Volte ao plano e use o botão “Começar a estudar”.
         </p>
@@ -155,7 +189,7 @@ async function ExecutarAtividadeContent({
 
       {loadError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">Não foi possível carregar todos os conteúdos desta atividade. Atualize a página ou tente novamente mais tarde.</p>}
 
-      {["general", "reading", "mixed"].includes(session.activity_type ?? "general") && (
+      {["general", "reading", "mixed"].includes(activeSession.activity_type ?? "general") && (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
           <h2 className="text-xl font-extrabold text-blue-950">Materiais de estudo</h2>
           <p className="mt-1 text-sm text-slate-600">Abra os materiais que foram vinculados a esta atividade.</p>
@@ -172,7 +206,7 @@ async function ExecutarAtividadeContent({
         </section>
       )}
 
-      {["general", "questions", "past_exam", "mixed"].includes(session.activity_type ?? "general") && (
+      {["general", "questions", "past_exam", "mixed"].includes(activeSession.activity_type ?? "general") && (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
           <h2 className="text-xl font-extrabold text-blue-950">Questões desta atividade</h2>
           <p className="mt-1 text-sm text-slate-600">Responda às questões abaixo. O sistema registra suas respostas nesta atividade.</p>
