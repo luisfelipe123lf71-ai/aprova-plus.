@@ -221,7 +221,48 @@ async function AdminQuestoesContent({
       if (deleteError) adminRedirect("/admin/questoes?resultado=alternativas-erro");
     }
 
-    adminRedirect("/admin/questoes?resultado=salvo");
+    if (mockExamId) {
+      const { data: mock, error: mockError } = await client.from("mock_exams")
+        .select("id,exam_id").eq("id", mockExamId).maybeSingle();
+      if (mockError || !mock || mock.exam_id !== examId) adminRedirect("/admin/questoes?resultado=contexto-invalido");
+      const { data: existingLink, error: linkReadError } = await client.from("mock_questions")
+        .select("question_id").eq("mock_exam_id", mockExamId).eq("question_id", questionId).maybeSingle();
+      if (linkReadError) adminRedirect("/admin/questoes?resultado=vinculo-erro");
+      if (!existingLink) {
+        const { data: lastLink, error: lastError } = await client.from("mock_questions")
+          .select("sort_order").eq("mock_exam_id", mockExamId).order("sort_order", { ascending: false }).limit(1).maybeSingle();
+        if (lastError) adminRedirect("/admin/questoes?resultado=vinculo-erro");
+        const { error: linkError } = await client.from("mock_questions").insert({
+          mock_exam_id: mockExamId, question_id: questionId, sort_order: (lastLink?.sort_order ?? 0) + 1,
+        });
+        if (linkError) adminRedirect("/admin/questoes?resultado=vinculo-erro");
+      }
+    }
+
+    if (pastExamId) {
+      const { data: pastExam, error: pastExamError } = await client.from("past_exams")
+        .select("id,exam_id").eq("id", pastExamId).maybeSingle();
+      if (pastExamError || !pastExam || pastExam.exam_id !== examId) adminRedirect("/admin/questoes?resultado=contexto-invalido");
+      const { data: existingLink, error: linkReadError } = await client.from("past_exam_questions")
+        .select("question_id").eq("past_exam_id", pastExamId).eq("question_id", questionId).maybeSingle();
+      if (linkReadError) adminRedirect("/admin/questoes?resultado=vinculo-erro");
+      if (!existingLink) {
+        const { data: lastLink, error: lastError } = await client.from("past_exam_questions")
+          .select("question_number,display_order").eq("past_exam_id", pastExamId)
+          .order("display_order", { ascending: false }).limit(1).maybeSingle();
+        if (lastError) adminRedirect("/admin/questoes?resultado=vinculo-erro");
+        const { error: linkError } = await client.from("past_exam_questions").insert({
+          past_exam_id: pastExamId, question_id: questionId,
+          question_number: (lastLink?.question_number ?? 0) + 1,
+          display_order: (lastLink?.display_order ?? 0) + 1,
+        });
+        if (linkError) adminRedirect("/admin/questoes?resultado=vinculo-erro");
+      }
+    }
+
+    const contextQuery = mockExamId ? "&exam_id=" + examId + "&mock_exam_id=" + mockExamId :
+      pastExamId ? "&exam_id=" + examId + "&past_exam_id=" + pastExamId : "";
+    adminRedirect("/admin/questoes?resultado=salvo" + contextQuery);
   }
 
   async function deleteQuestion(formData: FormData) {
@@ -278,6 +319,8 @@ async function AdminQuestoesContent({
     "nao-encontrada": "A questão que você tentou editar não foi encontrada.",
     "alternativas-erro": "A questão foi salva, mas houve uma falha ao atualizar as alternativas. Revise e salve novamente.",
     "gabarito-erro": "Não foi possível gravar o gabarito. Confira as alternativas e tente novamente.",
+    "contexto-invalido": "O simulado ou prova anterior não pertence ao concurso selecionado.",
+    "vinculo-erro": "A questão foi salva, mas não foi possível vinculá-la ao simulado ou prova anterior. Revise os vínculos e tente novamente.",
   };
 
   const loadError = questionsError || examsError || boardsError || subjectsError || topicsError || allAlternativesError;
