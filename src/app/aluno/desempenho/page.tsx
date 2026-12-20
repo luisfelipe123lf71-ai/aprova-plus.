@@ -281,11 +281,30 @@ async function AlunoDesempenhoContent({ searchParams }: { searchParams: Promise<
   const monthlyKeys = Array.from({ length: 6 }, (_, index) => shiftMonth(currentMonth, index - 5));
   const weeklyQuestionCounts = new Map<string, number>();
   const monthlyQuestionCounts = new Map<string, number>();
-  for (const key of attemptDateKeys) {
+  const weeklyCorrectCounts = new Map<string, number>();
+  const weeklyIncorrectCounts = new Map<string, number>();
+  const monthlyCorrectCounts = new Map<string, number>();
+  const monthlyIncorrectCounts = new Map<string, number>();
+  const weeklyEvaluatedCounts = new Map<string, number>();
+  const monthlyEvaluatedCounts = new Map<string, number>();
+  for (let index = 0; index < attemptDateKeys.length; index += 1) {
+    const key = attemptDateKeys[index];
+    const result = attemptResults[index]?.is_correct;
     const week = weekStart(key);
-    weeklyQuestionCounts.set(week, (weeklyQuestionCounts.get(week) ?? 0) + 1);
     const month = monthKey(key);
+    weeklyQuestionCounts.set(week, (weeklyQuestionCounts.get(week) ?? 0) + 1);
     monthlyQuestionCounts.set(month, (monthlyQuestionCounts.get(month) ?? 0) + 1);
+    if (result === true || result === false) {
+      weeklyEvaluatedCounts.set(week, (weeklyEvaluatedCounts.get(week) ?? 0) + 1);
+      monthlyEvaluatedCounts.set(month, (monthlyEvaluatedCounts.get(month) ?? 0) + 1);
+      if (result) {
+        weeklyCorrectCounts.set(week, (weeklyCorrectCounts.get(week) ?? 0) + 1);
+        monthlyCorrectCounts.set(month, (monthlyCorrectCounts.get(month) ?? 0) + 1);
+      } else {
+        weeklyIncorrectCounts.set(week, (weeklyIncorrectCounts.get(week) ?? 0) + 1);
+        monthlyIncorrectCounts.set(month, (monthlyIncorrectCounts.get(month) ?? 0) + 1);
+      }
+    }
   }
   const weeklyStudyHours = new Map<string, number>();
   const monthlyStudyHours = new Map<string, number>();
@@ -299,6 +318,22 @@ async function AlunoDesempenhoContent({ searchParams }: { searchParams: Promise<
   const weeklyHours = buildTrendPoints(weeklyKeys, weeklyStudyHours, (key) => dateLabel(key));
   const monthlyQuestions = buildTrendPoints(monthlyKeys, monthlyQuestionCounts, monthLabel);
   const monthlyHours = buildTrendPoints(monthlyKeys, monthlyStudyHours, monthLabel);
+  const weeklyCorrect = buildTrendPoints(weeklyKeys, weeklyCorrectCounts, (key) => dateLabel(key));
+  const weeklyIncorrect = buildTrendPoints(weeklyKeys, weeklyIncorrectCounts, (key) => dateLabel(key));
+  const monthlyCorrect = buildTrendPoints(monthlyKeys, monthlyCorrectCounts, monthLabel);
+  const monthlyIncorrect = buildTrendPoints(monthlyKeys, monthlyIncorrectCounts, monthLabel);
+  const weeklyAccuracy = weeklyKeys.map((key) => ({
+    label: dateLabel(key),
+    value: weeklyEvaluatedCounts.get(key)
+      ? Math.round(((weeklyCorrectCounts.get(key) ?? 0) / weeklyEvaluatedCounts.get(key)!) * 100)
+      : 0,
+  }));
+  const monthlyAccuracy = monthlyKeys.map((key) => ({
+    label: monthLabel(key),
+    value: monthlyEvaluatedCounts.get(key)
+      ? Math.round(((monthlyCorrectCounts.get(key) ?? 0) / monthlyEvaluatedCounts.get(key)!) * 100)
+      : 0,
+  }));
 
   const hasAttempts = !attemptsError;
   const hasSessions = !sessionsError;
@@ -458,7 +493,7 @@ async function AlunoDesempenhoContent({ searchParams }: { searchParams: Promise<
           {attemptsError || sessionsError ? (
             <p role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Não foi possível montar os gráficos porque parte do histórico não foi carregada.</p>
           ) : (
-            <EvolutionCharts weeklyQuestions={weeklyQuestions} weeklyHours={weeklyHours} monthlyQuestions={monthlyQuestions} monthlyHours={monthlyHours} />
+            <EvolutionCharts weeklyQuestions={weeklyQuestions} weeklyHours={weeklyHours} monthlyQuestions={monthlyQuestions} monthlyHours={monthlyHours} weeklyCorrect={weeklyCorrect} weeklyIncorrect={weeklyIncorrect} weeklyAccuracy={weeklyAccuracy} monthlyCorrect={monthlyCorrect} monthlyIncorrect={monthlyIncorrect} monthlyAccuracy={monthlyAccuracy} />
           )}
         </section>
 
