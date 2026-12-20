@@ -49,31 +49,48 @@ async function loadPlanSessions(supabase: Awaited<ReturnType<typeof createClient
   return { data: rows, error: null };
 }
 
+async function loadPlanQuestionIds(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  sessionIds: string[],
+) {
+  const ids = new Set<string>();
+  const batchSize = 200;
+  for (let index = 0; index < sessionIds.length; index += batchSize) {
+    const { data, error } = await supabase.from("study_session_questions")
+      .select("question_id")
+      .in("study_session_id", sessionIds.slice(index, index + batchSize));
+    if (error) return { data: [...ids], error };
+    for (const row of data ?? []) ids.add(row.question_id);
+  }
+  return { data: [...ids], error: null };
+}
+
 async function loadPlanAttempts(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string,
-  sessionIds: string[],
+  questionIds: string[],
 ) {
   const rows: PlanAttemptRow[] = [];
   const idBatchSize = 200;
   const pageSize = 1000;
-  for (let index = 0; index < sessionIds.length; index += idBatchSize) {
-    const batch = sessionIds.slice(index, index + idBatchSize);
+  for (let index = 0; index < questionIds.length; index += idBatchSize) {
+    const batch = questionIds.slice(index, index + idBatchSize);
     for (let offset = 0; ; offset += pageSize) {
       const { data, error } = await supabase.from("question_attempts")
-        .select("study_session_id,question_id,is_correct")
+        .select("question_id,is_correct")
         .eq("user_id", userId)
-        .in("study_session_id", batch)
+        .in("question_id", batch)
         .order("id", { ascending: true })
         .range(offset, offset + pageSize - 1);
       if (error) return { data: rows, error };
-      const page = (data ?? []) as PlanAttemptRow[];
+      const page = (data ?? []) as unknown as PlanAttemptRow[];
       rows.push(...page);
       if (page.length < pageSize) break;
     }
   }
   return { data: rows, error: null };
 }
+
 
 export default function PlanoVisaoPage({ params }: { params: Promise<{ id: string }> }) {
   return <Suspense fallback={<main className="p-6">Carregando seu plano...</main>}><PlanoVisaoContent params={params} /></Suspense>;
@@ -97,8 +114,11 @@ async function PlanoVisaoContent({ params }: { params: Promise<{ id: string }> }
   const completed = activeSessions.filter((s) => Boolean(s.completed_at) || s.status === "completed");
   const pending = activeSessions.filter((s) => !s.completed_at && s.status !== "completed");
   const sessionIds = activeSessions.map((session) => session.id);
-  const { data: attempts, error: attemptsError } = sessionIds.length
-    ? await loadPlanAttempts(supabase, userId, sessionIds)
+  const { data: planQuestionIds, error: planQuestionsError } = sessionIds.length
+    ? await loadPlanQuestionIds(supabase, sessionIds)
+    : { data: [] as string[], error: null };
+  const { data: attempts, error: attemptsError } = planQuestionIds.length
+    ? await loadPlanAttempts(supabase, userId, planQuestionIds)
     : { data: [] as PlanAttemptRow[], error: null };
   const now = Date.now();
   const orderedPending = [...pending].sort((a, b) => {
@@ -114,37 +134,33 @@ async function PlanoVisaoContent({ params }: { params: Promise<{ id: string }> }
   const inProgress = orderedPending.find((session) => session.status === "in_progress") ?? null;
   const subjectPerformance = new Map<string, { answered: number; correct: number }>();
   const topicPerformance = new Map<string, { answered: number; correct: number; subjectId: string | null }>();
-  const sessionById = new Map(activeSessions.map((session) => [session.id, session]));
-  const questionIds = [...new Set((attempts ?? []).filter((attempt) => attempt.is_correct !== null).map((attempt) => attempt.question_id))];
   const questionTopicById = new Map<string, { topicId: string | null; subjectId: string | null }>();
   let questionLookupError = false;
-  for (let index = 0; index < questionIds.length; index += 200) {
+  for (let index = 0; index < planQuestionIds.length; index += 200) {
     const { data, error } = await supabase.from("questions")
       .select("id,subject_id,topic_id")
-      .in("id", questionIds.slice(index, index + 200));
+      .in("id", planQuestionIds.slice(index, index + 200));
     if (error) { questionLookupError = true; break; }
     for (const question of data ?? []) {
       questionTopicById.set(question.id, { topicId: question.topic_id, subjectId: question.subject_id });
     }
   }
   for (const attempt of attempts ?? []) {
-    if (attempt.is_correct === null || !attempt.study_session_id) continue;
-    const session = sessionById.get(attempt.study_session_id);
-    if (!session) continue;
+    if (attempt.is_correct === null) continue;
     const question = questionTopicById.get(attempt.question_id);
-    const subjectId = session.subject_id ?? question?.subjectId ?? null;
+    if (!question) continue;
+    const subjectId = question.subjectId;
     if (subjectId) {
       const current = subjectPerformance.get(subjectId) ?? { answered: 0, correct: 0 };
       current.answered += 1;
       if (attempt.is_correct) current.correct += 1;
       subjectPerformance.set(subjectId, current);
     }
-    const topicId = session.topic_id ?? question?.topicId ?? null;
-    if (topicId) {
-      const current = topicPerformance.get(topicId) ?? { answered: 0, correct: 0, subjectId };
+    if (question.topicId) {
+      const current = topicPerformance.get(question.topicId) ?? { answered: 0, correct: 0, subjectId };
       current.answered += 1;
       if (attempt.is_correct) current.correct += 1;
-      topicPerformance.set(topicId, current);
+      topicPerformance.set(question.topicId, current);
     }
   }
   const weakestTopic = [...topicPerformance.entries()]
@@ -186,9 +202,11 @@ async function PlanoVisaoContent({ params }: { params: Promise<{ id: string }> }
     ? "Prioridade: atividade atrasada"
     : nextSession?.status === "in_progress"
       ? "Prioridade: retomar atividade"
-      : reinforcementSession?.id === nextSession?.id
-        ? "Prioridade: reforço da disciplina"
-        : "Seguindo seu cronograma";
+      : topicReinforcementSession?.id === nextSession?.id
+        ? "Prioridade: reforço do assunto"
+        : subjectReinforcementSession?.id === nextSession?.id
+          ? "Prioridade: reforço da disciplina"
+          : "Seguindo seu cronograma";
   const upcomingSessions = pending.slice(0, 8);
   const completedMinutes = completed.reduce((sum, s) => sum + (typeof s.duration_minutes === "number" && s.duration_minutes > 0 ? s.duration_minutes : 0), 0);
   const goal = typeof plan.weekly_goal_minutes === "number" ? plan.weekly_goal_minutes : 0;
@@ -233,7 +251,7 @@ async function PlanoVisaoContent({ params }: { params: Promise<{ id: string }> }
         })() : (
           <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-700">{nextReason}<br/><Link href={`/aluno/plano-de-estudos/${id}`} className="mt-2 inline-block font-bold text-blue-800 underline">Gerenciar cronograma</Link></p>
         )}
-        {(attemptsError || questionLookupError) && <p className="mt-3 text-xs text-amber-800">Não foi possível considerar todo o desempenho nas respostas; a recomendação segue a ordem do cronograma.</p>}
+        {(planQuestionsError || attemptsError || questionLookupError) && <p className="mt-3 text-xs text-amber-800">Não foi possível considerar todo o desempenho nas respostas; a recomendação segue a ordem do cronograma.</p>}
       </section>
       {sessionsError && <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">Não foi possível carregar as atividades deste plano.</p>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
