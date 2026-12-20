@@ -62,7 +62,7 @@ async function ExecutarAtividadeContent({
   if (activeSession.status === "in_progress" && activeSession.started_at && activeSession.last_activity_at) {
     const startedAtMs = Date.parse(activeSession.started_at);
     const lastActivityMs = Date.parse(activeSession.last_activity_at);
-    const staleAfterMs = 35_000;
+    const staleAfterMs = 15_000;
     if (Number.isFinite(startedAtMs) && Number.isFinite(lastActivityMs) && Date.now() - lastActivityMs > staleAfterMs) {
       const heartbeatAt = activeSession.last_activity_at;
       const recoveredSeconds = Math.max(0, Math.floor((lastActivityMs - startedAtMs) / 1000));
