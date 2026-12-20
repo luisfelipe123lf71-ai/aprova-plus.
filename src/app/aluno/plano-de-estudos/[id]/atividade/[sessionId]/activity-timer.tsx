@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { completeStudySession, pauseStudySession, resumeStudySession } from "../../actions";
 
@@ -20,10 +20,12 @@ export default function ActivityTimer({
   isCompleted: boolean; isCancelled: boolean;
 }) {
   const [now, setNow] = useState(() => Date.now());
-  const isPaused = Boolean(pausedAt) && !startedAt && !isCompleted;
+  const [pausePending, setPausePending] = useState(false);
+  const pauseSent = useRef(false);
+  const isPaused = (Boolean(pausedAt) && !startedAt && !isCompleted) || pausePending;
   const activeStart = startedAt ? Date.parse(startedAt) : Number.NaN;
   const elapsedSeconds = Math.max(0, durationSeconds + (
-    Number.isFinite(activeStart) && !isCompleted && !isCancelled
+    Number.isFinite(activeStart) && !isCompleted && !isCancelled && !pausePending
       ? Math.floor((now - activeStart) / 1000)
       : 0
   ));
@@ -33,6 +35,59 @@ export default function ActivityTimer({
     const interval = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(interval);
   }, [isCompleted, isCancelled, isPaused, startedAt]);
+
+  useEffect(() => {
+    pauseSent.current = false;
+    setPausePending(false);
+  }, [startedAt, pausedAt]);
+
+  useEffect(() => {
+    if (isCompleted || isCancelled || isPaused || !startedAt) return;
+
+    const sendAutomaticPause = () => {
+      if (pauseSent.current) return;
+      pauseSent.current = true;
+      const payload = new Blob([JSON.stringify({ planId, sessionId })], { type: "application/json" });
+      const sent = navigator.sendBeacon("/api/study-sessions/pause-on-exit", payload);
+      if (!sent) {
+        void fetch("/api/study-sessions/pause-on-exit", {
+          method: "POST",
+          body: JSON.stringify({ planId, sessionId }),
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          keepalive: true,
+        }).catch(() => { pauseSent.current = false; });
+      }
+    };
+
+    const handlePageHide = () => sendAutomaticPause();
+    const handlePopState = () => sendAutomaticPause();
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") sendAutomaticPause();
+    };
+    const handleLinkNavigation = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const anchor = target.closest("a[href]");
+      if (!(anchor instanceof HTMLAnchorElement) || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+      const destination = new URL(anchor.href, window.location.href);
+      if (destination.origin === window.location.origin && destination.href !== window.location.href) sendAutomaticPause();
+    };
+
+    window.addEventListener("pagehide", handlePageHide);
+    window.addEventListener("beforeunload", handlePageHide);
+    window.addEventListener("popstate", handlePopState);
+    document.addEventListener("visibilitychange", handleVisibility);
+    document.addEventListener("click", handleLinkNavigation, true);
+    return () => {
+      window.removeEventListener("pagehide", handlePageHide);
+      window.removeEventListener("beforeunload", handlePageHide);
+      window.removeEventListener("popstate", handlePopState);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      document.removeEventListener("click", handleLinkNavigation, true);
+    };
+  }, [planId, sessionId, startedAt, isCompleted, isCancelled, isPaused]);
 
   function confirmCompletion(event: FormEvent<HTMLFormElement>) {
     if (!window.confirm("Deseja realmente concluir esta atividade? O tempo efetivamente estudado será registrado.")) event.preventDefault();
@@ -54,16 +109,20 @@ export default function ActivityTimer({
         {!isCompleted && !isCancelled && (
           <div className="flex flex-wrap gap-2">
             {isPaused ? (
-              <form action={resumeStudySession}>
-                <input type="hidden" name="plan_id" value={planId} />
-                <input type="hidden" name="session_id" value={sessionId} />
-                <button type="submit" className="min-h-12 rounded-xl bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2">Retomar</button>
-              </form>
+              pausePending ? (
+                <button type="button" disabled className="min-h-12 rounded-xl bg-blue-700 px-5 py-3 text-sm font-bold text-white opacity-80">Pausando...</button>
+              ) : (
+                <form action={resumeStudySession}>
+                  <input type="hidden" name="plan_id" value={planId} />
+                  <input type="hidden" name="session_id" value={sessionId} />
+                  <button type="submit" className="min-h-12 rounded-xl bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2">Retomar</button>
+                </form>
+              )
             ) : (
-              <form action={pauseStudySession}>
+              <form action={pauseStudySession} onSubmit={() => { setPausePending(true); pauseSent.current = true; }}>
                 <input type="hidden" name="plan_id" value={planId} />
                 <input type="hidden" name="session_id" value={sessionId} />
-                <button type="submit" className="min-h-12 rounded-xl border border-blue-300 bg-white px-5 py-3 text-sm font-bold text-blue-900 hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2">Pausar</button>
+                <button type="submit" disabled={pausePending} className="min-h-12 rounded-xl border border-blue-300 bg-white px-5 py-3 text-sm font-bold text-blue-900 hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 disabled:opacity-70">{pausePending ? "Pausando..." : "Pausar"}</button>
               </form>
             )}
             <form action={completeStudySession} onSubmit={confirmCompletion}>
