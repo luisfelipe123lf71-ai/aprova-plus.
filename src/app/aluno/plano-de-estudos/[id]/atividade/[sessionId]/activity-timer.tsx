@@ -85,9 +85,10 @@ export default function ActivityTimer({
         router.refresh();
       }
     };
-    const handlePageShow = () => {
-      // A page restored from the back-forward cache can retain stale props.
-      // Retry the pause before trusting the displayed accumulated duration.
+    const handlePageShow = (event: PageTransitionEvent) => {
+      // Only retry for a page restored from the back-forward cache. A normal
+      // first load must not pause a session that the student just started.
+      if (!event.persisted) return;
       pauseSent.current = false;
       sendAutomaticPause();
       router.refresh();
