@@ -24,14 +24,11 @@ type Result = {
 const difficultyLabels = { easy: "Fácil", medium: "Média", hard: "Difícil" };
 
 function cleanQuestionText(value: string) {
-  return value
-    .replace(/\s*[A-Za-z0-9+/]{4,}:[A-Za-z0-9+/]{16,}={0,2}\s*/g, " ")
-    .trimStart()
-    .startsWith("**)")
-    ? value.trimStart().slice(3).trimStart()
-    : value.trim();
+  const cleaned = value
+    .replace(/\\s*[A-Za-z0-9+/]{4,}:[A-Za-z0-9+/]{16,}={0,2}\\s*/g, " ")
+    .trimStart();
+  return cleaned.startsWith("**)") ? cleaned.slice(3).trimStart() : cleaned;
 }
-
 function QuestionCard({ question, studySessionId }: { question: PracticeQuestion; studySessionId?: string }) {
   const [selectedId, setSelectedId] = useState("");
   const [result, setResult] = useState<Result | null>(null);
