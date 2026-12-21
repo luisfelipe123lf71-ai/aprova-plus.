@@ -52,7 +52,7 @@ function QuestionCard({ question, studySessionId }: { question: PracticeQuestion
   }
 
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+    <article className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5 lg:p-6">
       <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
         {question.subjectName && (
           <span className="rounded-full bg-blue-50 px-3 py-1 text-blue-900">{question.subjectName}</span>
@@ -64,7 +64,7 @@ function QuestionCard({ question, studySessionId }: { question: PracticeQuestion
         )}
       </div>
 
-      <h2 className="mt-4 whitespace-pre-wrap text-base font-bold leading-7 text-blue-950">
+      <div className="mt-4 min-w-0 whitespace-pre-wrap break-words text-sm font-bold leading-7 text-blue-950 [overflow-wrap:anywhere] sm:text-base sm:leading-8">
         {question.statement}
       </h2>
 
@@ -84,7 +84,7 @@ function QuestionCard({ question, studySessionId }: { question: PracticeQuestion
               : "border-slate-200 bg-white text-slate-800 hover:border-blue-300";
 
           return (
-            <label key={alternative.id} className={"flex cursor-pointer gap-3 rounded-xl border p-4 transition " + style}>
+            <label key={alternative.id} className={"flex min-w-0 cursor-pointer gap-3 rounded-xl border p-3 transition sm:p-4 " + style}>
               <input
                 type="radio"
                 name={"question-" + question.id}
@@ -93,7 +93,7 @@ function QuestionCard({ question, studySessionId }: { question: PracticeQuestion
                 onChange={() => setSelectedId(alternative.id)}
                 className="mt-1 h-4 w-4 shrink-0 accent-blue-950"
               />
-              <span className="min-w-0 text-sm leading-6">
+              <span className="min-w-0 break-words text-sm leading-7 [overflow-wrap:anywhere] sm:text-base sm:leading-7">
                 <strong className="mr-2">{alternative.label})</strong>
                 {alternative.content}
                 {result && isCorrect && <span className="ml-2 font-bold">✓ Correta</span>}
