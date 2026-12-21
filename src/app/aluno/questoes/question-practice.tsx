@@ -66,7 +66,7 @@ function QuestionCard({ question, studySessionId }: { question: PracticeQuestion
 
       <div className="mt-4 min-w-0 whitespace-pre-wrap break-words text-sm font-bold leading-7 text-blue-950 [overflow-wrap:anywhere] sm:text-base sm:leading-8">
         {question.statement}
-      </h2>
+      </div>
 
       <fieldset disabled={Boolean(result) || pending} className="mt-5 space-y-3">
         <legend className="sr-only">Escolha uma alternativa</legend>
