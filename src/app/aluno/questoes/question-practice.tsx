@@ -23,6 +23,13 @@ type Result = {
 
 const difficultyLabels = { easy: "Fácil", medium: "Média", hard: "Difícil" };
 
+function cleanQuestionText(value: string) {
+  return value
+    .replace(/\\s*[A-Za-z0-9+/]{4,}:[A-Za-z0-9+/]{16,}={0,2}\\s*/g, " ")
+    .replace(/^\\s*\\*\\*\\)\\s*/, "")
+    .trim();
+}
+
 function QuestionCard({ question, studySessionId }: { question: PracticeQuestion; studySessionId?: string }) {
   const [selectedId, setSelectedId] = useState("");
   const [result, setResult] = useState<Result | null>(null);
@@ -65,7 +72,7 @@ function QuestionCard({ question, studySessionId }: { question: PracticeQuestion
       </div>
 
       <div className="mt-4 min-w-0 whitespace-pre-wrap break-words text-sm font-bold leading-7 text-blue-950 [overflow-wrap:anywhere] sm:text-base sm:leading-8">
-        {question.statement}
+        {cleanQuestionText(question.statement)}
       </div>
 
       <fieldset disabled={Boolean(result) || pending} className="mt-5 space-y-3">
@@ -153,7 +160,7 @@ export default function QuestionPractice({
       const matchesSubject = subjectId === "all" || question.subjectId === subjectId;
       const matchesSearch =
         !term ||
-        question.statement.toLocaleLowerCase("pt-BR").includes(term) ||
+        cleanQuestionText(question.statement).toLocaleLowerCase("pt-BR").includes(term) ||
         (question.subjectName ?? "").toLocaleLowerCase("pt-BR").includes(term) ||
         (question.sourceLabel ?? "").toLocaleLowerCase("pt-BR").includes(term);
       return matchesSubject && matchesSearch;
@@ -161,7 +168,7 @@ export default function QuestionPractice({
   }, [questions, subjectId, search]);
 
   return (
-    <div className="mt-8">
+    <div className="mt-8 min-w-0 w-full max-w-full">
       {showFilters && <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
         <label className="text-sm font-semibold text-slate-700">
           Disciplina
@@ -181,7 +188,7 @@ export default function QuestionPractice({
       </p>
 
       {filteredQuestions.length ? (
-        <div className="mt-4 space-y-4">
+        <div className="mt-4 min-w-0 w-full space-y-4">
           {filteredQuestions.map((question) => <QuestionCard key={question.id} question={question} studySessionId={studySessionId} />)}
         </div>
       ) : (
