@@ -11,7 +11,7 @@ type Result = { correct: number; total: number; details: { questionId: string; s
 function QuestionContent({ statement, compact = false }: { statement: string; compact?: boolean }) {
   const normalizedStatement = statement
     .replace(/\s*[A-Za-z0-9+/]{4,}:[A-Za-z0-9+/]{16,}={0,2}\s*/g, " ")
-    .replace(/^\s*\*\*\\)\s*/, "")
+    .replace(/^\s*\*\*\)\s*/, "")
     .trim();
   statement = normalizedStatement;
   const baseMarker = "[TEXTO-BASE — questões 1 a 10]";
