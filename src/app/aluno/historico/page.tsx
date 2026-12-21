@@ -145,7 +145,7 @@ async function AlunoHistoricoContent() {
               Resumo das últimas {attemptRows.length} tentativas (limite de 100 registros).
             </p>
             <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <article className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5">
                 <p className="text-sm font-semibold text-slate-500">Respondidas</p>
                 <p className="mt-2 text-3xl font-extrabold text-blue-950">{attemptRows.length}</p>
               </article>
@@ -196,18 +196,18 @@ async function AlunoHistoricoContent() {
                           </span>
                           <span className="text-xs text-slate-500">{formatDate(attempt.answered_at)}</span>
                         </div>
-                        <p className="mt-4 whitespace-pre-wrap font-semibold leading-7 text-blue-950">
+                        <p className="mt-4 min-w-0 whitespace-pre-wrap break-words text-sm font-semibold leading-7 text-blue-950 [overflow-wrap:anywhere] sm:text-base sm:leading-8">
                           {question?.statement ?? "O enunciado desta questão não está disponível."}
                         </p>
                         {subjectName && <p className="mt-2 text-xs font-semibold text-slate-500">{subjectName}</p>}
-                        <p className="mt-3 text-sm text-slate-700">
+                        <p className="mt-3 break-words text-sm leading-7 text-slate-700 [overflow-wrap:anywhere] sm:text-base">
                           <strong>Sua resposta:</strong>{" "}
                           {alternative ? `${alternative.label}) ${alternative.content}` : "Alternativa não disponível"}
                         </p>
                         {question?.explanation && (
-                          <div className="mt-4 rounded-xl bg-blue-50 p-4">
+                          <div className="mt-4 min-w-0 rounded-xl bg-blue-50 p-3 sm:p-4">
                             <p className="text-sm font-bold text-blue-950">Explicação</p>
-                            <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-blue-950">{question.explanation}</p>
+                            <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-7 text-blue-950 [overflow-wrap:anywhere]">{question.explanation}</p>
                           </div>
                         )}
                         {attempt.duration_seconds !== null && (
