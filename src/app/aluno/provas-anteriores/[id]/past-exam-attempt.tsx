@@ -116,6 +116,6 @@ export default function PastExamAttempt({ title, questions }: { title: string; q
       {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {index === questions.length - 1 && answered < questions.length && <p className="mt-3 text-xs text-amber-800">Atenção: você deixou {questions.length - answered} questão(ões) sem resposta. Elas serão consideradas em branco.</p>}
     </div>
-    <nav aria-label="Navegação das questões" className="mt-4 grid grid-cols-5 gap-2 sm:grid-cols-8 md:grid-cols-10">{questions.map((question, i) => <button key={question.id} onClick={() => setIndex(i)} aria-label={"Ir para questão " + (i + 1)} className={"min-h-11 w-full rounded-lg text-sm font-bold " + (index === i ? "bg-blue-950 text-white" : answers[question.id] ? "bg-blue-100 text-blue-950" : "border border-slate-300 bg-white text-slate-600")}>{i + 1}</button>)}</div>
+    <nav aria-label="Navegação das questões" className="mt-4 grid grid-cols-5 gap-2 sm:grid-cols-8 md:grid-cols-10">{questions.map((question, i) => <button key={question.id} onClick={() => setIndex(i)} aria-label={"Ir para questão " + (i + 1)} className={"min-h-11 w-full rounded-lg text-sm font-bold " + (index === i ? "bg-blue-950 text-white" : answers[question.id] ? "bg-blue-100 text-blue-950" : "border border-slate-300 bg-white text-slate-600")}>{i + 1}</button>)}</nav>
   </section>;
 }
