@@ -9,13 +9,12 @@ type Question = { id: string; statement: string; alternatives: Alternative[] };
 type Result = { correct: number; total: number; details: { questionId: string; selectedId: string; correctId: string; isCorrect: boolean }[] };
 
 function QuestionContent({ statement, compact = false }: { statement: string; compact?: boolean }) {
-  const normalizedStatement = statement
-    .replace(/\s*[A-Za-z0-9+/]{4,}:[A-Za-z0-9+/]{16,}={0,2}\s*/g, " ")
-    .trimStart()
-    .startsWith("**)")
-    ? value.trimStart().slice(3).trimStart()
-    : value.trim();
-  statement = normalizedStatement;
+  const withoutMetadata = statement
+    .replace(/\\s*[A-Za-z0-9+/]{4,}:[A-Za-z0-9+/]{16,}={0,2}\\s*/g, " ")
+    .trimStart();
+  statement = withoutMetadata.startsWith("**)")
+    ? withoutMetadata.slice(3).trimStart()
+    : withoutMetadata;
   const baseMarker = "[TEXTO-BASE — questões 1 a 10]";
   const questionMarker = "[QUESTÃO]";
   const baseStart = statement.indexOf(baseMarker);
