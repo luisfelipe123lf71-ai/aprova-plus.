@@ -9,6 +9,11 @@ type Question = { id: string; statement: string; alternatives: Alternative[] };
 type Result = { correct: number; total: number; details: { questionId: string; selectedId: string; correctId: string; isCorrect: boolean }[] };
 
 function QuestionContent({ statement, compact = false }: { statement: string; compact?: boolean }) {
+  const normalizedStatement = statement
+    .replace(/\\s*[A-Za-z0-9+/]{4,}:[A-Za-z0-9+/]{16,}={0,2}\\s*/g, " ")
+    .replace(/^\\s*\\*\\*\\)\\s*/, "")
+    .trim();
+  statement = normalizedStatement;
   const baseMarker = "[TEXTO-BASE — questões 1 a 10]";
   const questionMarker = "[QUESTÃO]";
   const baseStart = statement.indexOf(baseMarker);
@@ -94,8 +99,8 @@ export default function PastExamAttempt({ title, questions }: { title: string; q
 
   if (!current) return <p className="mt-8 rounded-xl bg-white p-6">Esta prova não possui questões disponíveis.</p>;
 
-  return <section className="mt-8">
-    <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-6">
+  return <section className="mt-8 min-w-0 w-full max-w-full overflow-hidden">
+    <div className="min-w-0 w-full max-w-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="font-bold text-blue-950">Questão {index + 1} de {questions.length}</span>
         <span className="text-slate-600">{answered} respondidas</span>
@@ -116,6 +121,6 @@ export default function PastExamAttempt({ title, questions }: { title: string; q
       {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {index === questions.length - 1 && answered < questions.length && <p className="mt-3 text-xs text-amber-800">Atenção: você deixou {questions.length - answered} questão(ões) sem resposta. Elas serão consideradas em branco.</p>}
     </div>
-    <nav aria-label="Navegação das questões" className="mt-4 grid grid-cols-5 gap-2 sm:grid-cols-8 md:grid-cols-10">{questions.map((question, i) => <button key={question.id} onClick={() => setIndex(i)} aria-label={"Ir para questão " + (i + 1)} className={"min-h-11 w-full rounded-lg text-sm font-bold " + (index === i ? "bg-blue-950 text-white" : answers[question.id] ? "bg-blue-100 text-blue-950" : "border border-slate-300 bg-white text-slate-600")}>{i + 1}</button>)}</nav>
+    <nav aria-label="Navegação das questões" className="mt-4 grid w-full min-w-0 grid-cols-5 gap-2 sm:grid-cols-8 md:grid-cols-10">{questions.map((question, i) => <button key={question.id} onClick={() => setIndex(i)} aria-label={"Ir para questão " + (i + 1)} className={"min-h-11 w-full rounded-lg text-sm font-bold " + (index === i ? "bg-blue-950 text-white" : answers[question.id] ? "bg-blue-100 text-blue-950" : "border border-slate-300 bg-white text-slate-600")}>{i + 1}</button>)}</nav>
   </section>;
 }
