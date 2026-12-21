@@ -26,8 +26,10 @@ const difficultyLabels = { easy: "Fácil", medium: "Média", hard: "Difícil" };
 function cleanQuestionText(value: string) {
   return value
     .replace(/\s*[A-Za-z0-9+/]{4,}:[A-Za-z0-9+/]{16,}={0,2}\s*/g, " ")
-    .replace(/^\s*\*\*\)\s*/, "")
-    .trim();
+    .trimStart()
+    .startsWith("**)")
+    ? value.trimStart().slice(3).trimStart()
+    : value.trim();
 }
 
 function QuestionCard({ question, studySessionId }: { question: PracticeQuestion; studySessionId?: string }) {
