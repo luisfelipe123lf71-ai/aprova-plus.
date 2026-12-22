@@ -26,7 +26,7 @@ type SubjectPerformance = {
   evaluated: number;
   uniqueQuestions: Set<string>;
 };
-type Point = { label: string; value: number };
+type Point = { label: string; value: number | null };
 
 const PAGE_SIZE = 500;
 const TIME_ZONE = "America/Manaus";
@@ -96,15 +96,17 @@ function buildTrendPoints(
   return keys.map((key) => ({ label: label(key), value: values.get(key) ?? 0 }));
 }
 
-export default function AlunoDesempenhoPage() {
+type DesempenhoSearchParams = { plano?: string; concurso?: string; disciplina?: string; periodo?: string };
+
+export default function AlunoDesempenhoPage({ searchParams }: { searchParams: Promise<DesempenhoSearchParams> }) {
   return (
     <Suspense fallback={<main className="p-8">Carregando desempenho...</main>}>
-      <AlunoDesempenhoContent />
+      <AlunoDesempenhoContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function AlunoDesempenhoContent() {
+async function AlunoDesempenhoContent({ searchParams }: { searchParams: Promise<DesempenhoSearchParams> }) {
   await connection();
   const supabase = await createClient();
   const { data: authData, error: authError } = await supabase.auth.getClaims();
@@ -112,6 +114,47 @@ async function AlunoDesempenhoContent() {
   if (authData.claims.app_metadata?.role === "admin") redirect("/admin");
 
   const userId = authData.claims.sub;
+  const params = await searchParams;
+  const [{ data: allPlans }, { data: allSubjects }] = await Promise.all([
+    supabase.from("study_plans").select("id, title, exam_id").eq("user_id", userId).order("created_at", { ascending: false }),
+    supabase.from("subjects").select("id, name").order("name"),
+  ]);
+  const planOptions = allPlans ?? [];
+  const subjectOptions = allSubjects ?? [];
+  const examIds = [...new Set(planOptions.map((plan) => plan.exam_id).filter((id): id is string => Boolean(id)))];
+  const { data: examOptionsRaw } = examIds.length
+    ? await supabase.from("exams").select("id, title").in("id", examIds).order("title")
+    : { data: [] as { id: string; title: string }[] };
+  const examOptions = examOptionsRaw ?? [];
+  const selectedPlanId = planOptions.some((plan) => plan.id === params.plano) ? params.plano! : "";
+  const selectedExamId = examOptions.some((exam) => exam.id === params.concurso) ? params.concurso! : "";
+  const selectedSubjectId = subjectOptions.some((subject) => subject.id === params.disciplina) ? params.disciplina! : "";
+  const period = ["7d", "30d", "90d", "365d"].includes(params.periodo ?? "") ? params.periodo! : "all";
+  const periodDays: Record<string, number> = { "7d": 7, "30d": 30, "90d": 90, "365d": 365 };
+  const cutoffDate = period === "all" ? null : new Date(Date.now() - periodDays[period] * 24 * 60 * 60 * 1000).toISOString();
+
+  let filteredQuestionIds: string[] | null = null;
+  if (selectedExamId || selectedSubjectId) {
+    let questionsQuery = supabase.from("questions").select("id");
+    if (selectedExamId) questionsQuery = questionsQuery.eq("exam_id", selectedExamId);
+    if (selectedSubjectId) questionsQuery = questionsQuery.eq("subject_id", selectedSubjectId);
+    const { data: filteredQuestions } = await questionsQuery.limit(10000);
+    filteredQuestionIds = (filteredQuestions ?? []).map((question) => question.id);
+  }
+  if (selectedPlanId) {
+    const { data: filteredSessions } = await supabase.from("study_sessions").select("id")
+      .eq("user_id", userId).eq("study_plan_id", selectedPlanId);
+    const sessionIds = (filteredSessions ?? []).map((session) => session.id);
+    let planQuestionIds: string[] = [];
+    if (sessionIds.length) {
+      const { data: sessionQuestions } = await supabase.from("study_session_questions")
+        .select("question_id").in("study_session_id", sessionIds);
+      planQuestionIds = [...new Set((sessionQuestions ?? []).map((item) => item.question_id))];
+    }
+    filteredQuestionIds = filteredQuestionIds === null
+      ? planQuestionIds
+      : filteredQuestionIds.filter((id) => planQuestionIds.includes(id));
+  }
   const questionIds = new Set<string>();
   const attemptResults: { question_id: string; is_correct: boolean | null }[] = [];
   const attemptDateKeys: string[] = [];
@@ -124,9 +167,16 @@ async function AlunoDesempenhoContent() {
   let attemptsError: string | null = null;
 
   for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await supabase.from("question_attempts")
+    let attemptsQuery = supabase.from("question_attempts")
       .select("id, question_id, is_correct, duration_seconds, answered_at")
-      .eq("user_id", userId).order("answered_at", { ascending: true })
+      .eq("user_id", userId);
+    if (cutoffDate) attemptsQuery = attemptsQuery.gte("answered_at", cutoffDate);
+    if (filteredQuestionIds) {
+      if (!filteredQuestionIds.length) attemptsQuery = attemptsQuery.eq("question_id", "00000000-0000-0000-0000-000000000000");
+      else attemptsQuery = attemptsQuery.in("question_id", filteredQuestionIds);
+    }
+
+    const { data, error } = await attemptsQuery.order("answered_at", { ascending: true })
       .order("id", { ascending: true }).range(offset, offset + PAGE_SIZE - 1);
     if (error) { attemptsError = error.message; break; }
     const rows = (data ?? []) as AttemptRow[];
@@ -198,9 +248,18 @@ async function AlunoDesempenhoContent() {
   let sessionsError: string | null = null;
   const sessionMinutesByDate = new Map<string, number>();
   for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await supabase.from("study_sessions")
+    let sessionsQuery = supabase.from("study_sessions")
       .select("id, duration_minutes, completed_at").eq("user_id", userId)
-      .not("completed_at", "is", null).order("id", { ascending: true })
+      .not("completed_at", "is", null);
+    if (selectedPlanId) sessionsQuery = sessionsQuery.eq("study_plan_id", selectedPlanId);
+    if (selectedSubjectId) sessionsQuery = sessionsQuery.eq("subject_id", selectedSubjectId);
+    if (cutoffDate) sessionsQuery = sessionsQuery.gte("completed_at", cutoffDate);
+    if (selectedExamId) {
+      const matchingPlanIds = planOptions.filter((plan) => plan.exam_id === selectedExamId).map((plan) => plan.id);
+      if (!matchingPlanIds.length) sessionsQuery = sessionsQuery.eq("study_plan_id", "00000000-0000-0000-0000-000000000000");
+      else sessionsQuery = sessionsQuery.in("study_plan_id", matchingPlanIds);
+    }
+    const { data, error } = await sessionsQuery.order("id", { ascending: true })
       .range(offset, offset + PAGE_SIZE - 1);
     if (error) { sessionsError = error.message; break; }
     const rows = (data ?? []) as SessionRow[];
@@ -222,11 +281,30 @@ async function AlunoDesempenhoContent() {
   const monthlyKeys = Array.from({ length: 6 }, (_, index) => shiftMonth(currentMonth, index - 5));
   const weeklyQuestionCounts = new Map<string, number>();
   const monthlyQuestionCounts = new Map<string, number>();
-  for (const key of attemptDateKeys) {
+  const weeklyCorrectCounts = new Map<string, number>();
+  const weeklyIncorrectCounts = new Map<string, number>();
+  const monthlyCorrectCounts = new Map<string, number>();
+  const monthlyIncorrectCounts = new Map<string, number>();
+  const weeklyEvaluatedCounts = new Map<string, number>();
+  const monthlyEvaluatedCounts = new Map<string, number>();
+  for (let index = 0; index < attemptDateKeys.length; index += 1) {
+    const key = attemptDateKeys[index];
+    const result = attemptResults[index]?.is_correct;
     const week = weekStart(key);
-    weeklyQuestionCounts.set(week, (weeklyQuestionCounts.get(week) ?? 0) + 1);
     const month = monthKey(key);
+    weeklyQuestionCounts.set(week, (weeklyQuestionCounts.get(week) ?? 0) + 1);
     monthlyQuestionCounts.set(month, (monthlyQuestionCounts.get(month) ?? 0) + 1);
+    if (result === true || result === false) {
+      weeklyEvaluatedCounts.set(week, (weeklyEvaluatedCounts.get(week) ?? 0) + 1);
+      monthlyEvaluatedCounts.set(month, (monthlyEvaluatedCounts.get(month) ?? 0) + 1);
+      if (result) {
+        weeklyCorrectCounts.set(week, (weeklyCorrectCounts.get(week) ?? 0) + 1);
+        monthlyCorrectCounts.set(month, (monthlyCorrectCounts.get(month) ?? 0) + 1);
+      } else {
+        weeklyIncorrectCounts.set(week, (weeklyIncorrectCounts.get(week) ?? 0) + 1);
+        monthlyIncorrectCounts.set(month, (monthlyIncorrectCounts.get(month) ?? 0) + 1);
+      }
+    }
   }
   const weeklyStudyHours = new Map<string, number>();
   const monthlyStudyHours = new Map<string, number>();
@@ -240,6 +318,22 @@ async function AlunoDesempenhoContent() {
   const weeklyHours = buildTrendPoints(weeklyKeys, weeklyStudyHours, (key) => dateLabel(key));
   const monthlyQuestions = buildTrendPoints(monthlyKeys, monthlyQuestionCounts, monthLabel);
   const monthlyHours = buildTrendPoints(monthlyKeys, monthlyStudyHours, monthLabel);
+  const weeklyCorrect = buildTrendPoints(weeklyKeys, weeklyCorrectCounts, (key) => dateLabel(key));
+  const weeklyIncorrect = buildTrendPoints(weeklyKeys, weeklyIncorrectCounts, (key) => dateLabel(key));
+  const monthlyCorrect = buildTrendPoints(monthlyKeys, monthlyCorrectCounts, monthLabel);
+  const monthlyIncorrect = buildTrendPoints(monthlyKeys, monthlyIncorrectCounts, monthLabel);
+  const weeklyAccuracy = weeklyKeys.map((key) => ({
+    label: dateLabel(key),
+    value: weeklyEvaluatedCounts.get(key)
+      ? Math.round(((weeklyCorrectCounts.get(key) ?? 0) / weeklyEvaluatedCounts.get(key)!) * 100)
+      : null,
+  }));
+  const monthlyAccuracy = monthlyKeys.map((key) => ({
+    label: monthLabel(key),
+    value: monthlyEvaluatedCounts.get(key)
+      ? Math.round(((monthlyCorrectCounts.get(key) ?? 0) / monthlyEvaluatedCounts.get(key)!) * 100)
+      : null,
+  }));
 
   const hasAttempts = !attemptsError;
   const hasSessions = !sessionsError;
@@ -257,7 +351,34 @@ async function AlunoDesempenhoContent() {
       <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         <p className="font-bold uppercase tracking-widest text-amber-600">Área do aluno</p>
         <h1 className="mt-2 text-3xl font-extrabold text-blue-950">Meu desempenho</h1>
-        <p className="mt-3 max-w-2xl text-slate-600">Acompanhe seus resultados e o tempo dedicado à preparação. Os indicadores consideram todo o histórico disponível da sua conta.</p>
+        <p className="mt-3 max-w-2xl text-slate-600">Acompanhe seus resultados e o tempo dedicado à preparação. Use os filtros para analisar um concurso, plano, disciplina ou período.</p>
+
+        <form method="get" className="mt-6 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+          <label className="text-sm font-semibold text-slate-700">Concurso acompanhado
+            <select name="concurso" defaultValue={selectedExamId} className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 font-normal">
+              <option value="">Todos os concursos</option>{examOptions.map((exam) => <option key={exam.id} value={exam.id}>{exam.title}</option>)}
+            </select>
+          </label>
+          <label className="text-sm font-semibold text-slate-700">Plano de estudos
+            <select name="plano" defaultValue={selectedPlanId} className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 font-normal">
+              <option value="">Todos os planos</option>{planOptions.map((plan) => <option key={plan.id} value={plan.id}>{plan.title}</option>)}
+            </select>
+          </label>
+          <label className="text-sm font-semibold text-slate-700">Disciplina
+            <select name="disciplina" defaultValue={selectedSubjectId} className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 font-normal">
+              <option value="">Todas as disciplinas</option>{subjectOptions.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}
+            </select>
+          </label>
+          <label className="text-sm font-semibold text-slate-700">Período
+            <select name="periodo" defaultValue={period} className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 font-normal">
+              <option value="all">Todo o histórico</option><option value="7d">Últimos 7 dias</option><option value="30d">Últimos 30 dias</option><option value="90d">Últimos 3 meses</option><option value="365d">Últimos 12 meses</option>
+            </select>
+          </label>
+          <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
+            <button type="submit" className="min-h-11 rounded-lg bg-blue-950 px-5 py-2 font-semibold text-white">Aplicar filtros</button>
+            <Link href="/aluno/desempenho" className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 px-5 py-2 text-sm font-semibold text-slate-700">Limpar filtros</Link>
+          </div>
+        </form>
 
         {(attemptsError || sessionsError || subjectsError) && (
           <div role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">Alguns indicadores não puderam ser carregados. Atualize a página ou tente novamente.</div>
@@ -372,7 +493,7 @@ async function AlunoDesempenhoContent() {
           {attemptsError || sessionsError ? (
             <p role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Não foi possível montar os gráficos porque parte do histórico não foi carregada.</p>
           ) : (
-            <EvolutionCharts weeklyQuestions={weeklyQuestions} weeklyHours={weeklyHours} monthlyQuestions={monthlyQuestions} monthlyHours={monthlyHours} />
+            <EvolutionCharts weeklyQuestions={weeklyQuestions} weeklyHours={weeklyHours} monthlyQuestions={monthlyQuestions} monthlyHours={monthlyHours} weeklyCorrect={weeklyCorrect} weeklyIncorrect={weeklyIncorrect} weeklyAccuracy={weeklyAccuracy} monthlyCorrect={monthlyCorrect} monthlyIncorrect={monthlyIncorrect} monthlyAccuracy={monthlyAccuracy} />
           )}
         </section>
 
