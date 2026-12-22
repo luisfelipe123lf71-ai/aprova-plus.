@@ -10,7 +10,7 @@ type Result = { correct: number; total: number; details: { questionId: string; s
 
 function QuestionContent({ statement, compact = false }: { statement: string; compact?: boolean }) {
   const withoutMetadata = statement
-    .replace(/\\s*[A-Za-z0-9+/]{4,}:[A-Za-z0-9+/]{16,}={0,2}\\s*/g, " ")
+    .replace(/\s*[A-Za-z0-9+/]{4,}:[A-Za-z0-9+/]{16,}={0,2}\s*/g, " ")
     .trimStart();
   statement = withoutMetadata.startsWith("**)")
     ? withoutMetadata.slice(3).trimStart()
