@@ -28,7 +28,15 @@ type AlternativeRow = {
 
 type SubjectRow = { id: string; name: string };
 
-function cleanHistoryText(value: string): string {\n  return value\n    .replace(/\\s*[A-Za-z0-9+/]{4,}:[A-Za-z0-9+/]{16,}={0,2}\\s*/g, " ")\n    .replace(/\\bpcimarkpci\\b[\\s\\S]*$/i, "")\n    .replace(/\\b[A-Za-z0-9+/]{32,}={0,2}\\b/g, "")\n    .trim();\n}\n\nfunction formatDate(value: string): string {
+function cleanHistoryText(value: string): string {
+  return value
+    .replace(/\s*[A-Za-z0-9+/]{4,}:[A-Za-z0-9+/]{16,}={0,2}\s*/g, " ")
+    .replace(/\bpcimarkpci\b[\s\S]*$/i, "")
+    .replace(/\b[A-Za-z0-9+/]{32,}={0,2}\b/g, "")
+    .trim();
+}
+
+function formatDate(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Data não disponível";
   return date.toLocaleString("pt-BR", {
