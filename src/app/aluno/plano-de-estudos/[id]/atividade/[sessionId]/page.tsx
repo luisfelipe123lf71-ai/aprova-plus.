@@ -52,7 +52,7 @@ async function ExecutarAtividadeContent({
   const [{ data: plan, error: planError }, { data: session, error: sessionError }] = await Promise.all([
     supabase.from("study_plans").select("id,title,exam_id").eq("id", planId).eq("user_id", userId).maybeSingle(),
     supabase.from("study_sessions")
-      .select("id,study_plan_id,subject_id,topic_id,planned_for,started_at,completed_at,duration_minutes,notes,activity_type,status,question_count,subject:subjects(name),topic:topics(name)")
+      .select("id,study_plan_id,subject_id,topic_id,planned_for,started_at,paused_at,duration_seconds,completed_at,duration_minutes,notes,activity_type,status,question_count,subject:subjects(name),topic:topics(name)")
       .eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).maybeSingle(),
   ]);
   if (planError || !plan) redirect("/aluno#planos");
@@ -134,18 +134,20 @@ async function ExecutarAtividadeContent({
         {isCompleted && <p className="mt-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">Esta atividade já foi concluída. Você pode consultar os conteúdos e revisar as questões.</p>}
       </div>
 
-      {session.started_at && (
+      {(session.started_at || session.paused_at || isCompleted || isCancelled) && (
         <ActivityTimer
           planId={planId}
           sessionId={sessionId}
           startedAt={session.started_at}
+          pausedAt={session.paused_at}
+          durationSeconds={session.duration_seconds ?? 0}
           completedAt={session.completed_at}
           durationMinutes={session.duration_minutes}
           isCompleted={isCompleted}
           isCancelled={isCancelled}
         />
       )}
-      {!session.started_at && !isCompleted && !isCancelled && (
+      {!session.started_at && !session.paused_at && !isCompleted && !isCancelled && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           O cronômetro ainda não foi iniciado. Volte ao plano e use o botão “Começar a estudar”.
         </p>
