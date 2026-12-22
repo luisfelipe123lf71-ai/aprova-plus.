@@ -8,7 +8,7 @@ type Alternative = { id: string; label: string; content: string };
 type Question = { id: string; statement: string; alternatives: Alternative[] };
 type Result = { correct: number; total: number; details: { questionId: string; selectedId: string; correctId: string; isCorrect: boolean }[] };
 
-function QuestionContent({ statement, compact = false }: { statement: string; compact?: boolean }) {
+function cleanExamText(value: string) {\n  return value\n    .replace(/\\s*[A-Za-z0-9+/]{4,}:[A-Za-z0-9+/]{16,}={0,2}\\s*/g, " ")\n    .replace(/\\bpcimarkpci\\b[\\s\\S]*$/i, "")\n    .replace(/\\b[A-Za-z0-9+/]{32,}={0,2}\\b/g, "")\n    .trim();\n}\n\nfunction QuestionContent({ statement, compact = false }: { statement: string; compact?: boolean }) {
   const withoutMetadata = statement
     .replace(/\s*[A-Za-z0-9+/]{4,}:[A-Za-z0-9+/]{16,}={0,2}\s*/g, " ")
     .trimStart();
@@ -110,9 +110,9 @@ export default function PastExamAttempt({ title, questions }: { title: string; q
       <div className="mt-5 sm:mt-7"><QuestionContent statement={current.statement} /></div>
       <fieldset className="mt-5 space-y-3">
         <legend className="sr-only">Selecione uma alternativa</legend>
-        {current.alternatives.map((alternative) => <label key={alternative.id} className={"flex cursor-pointer gap-3 rounded-xl border p-4 " + (answers[current.id] === alternative.id ? "border-blue-800 bg-blue-50" : "border-slate-200")}>
-          <input type="radio" name={"q-" + current.id} checked={answers[current.id] === alternative.id} onChange={() => setAnswers((old) => ({ ...old, [current.id]: alternative.id }))} className="mt-1 h-4 w-4 accent-blue-950" />
-          <span className="min-w-0 break-words text-sm leading-7 [overflow-wrap:anywhere] sm:text-base"><strong>{alternative.label})</strong> {alternative.content}</span>
+        {current.alternatives.map((alternative) => <label key={alternative.id} className={"flex w-full min-w-0 max-w-full cursor-pointer gap-3 overflow-hidden rounded-xl border p-3 sm:p-4 " + (answers[current.id] === alternative.id ? "border-blue-800 bg-blue-50" : "border-slate-200")}>
+          <input type="radio" name={"q-" + current.id} checked={answers[current.id] === alternative.id} onChange={() => setAnswers((old) => ({ ...old, [current.id]: alternative.id }))} className="mt-1 h-4 w-4 shrink-0 accent-blue-950" />
+          <span className="block min-w-0 flex-1 break-words text-sm leading-7 [overflow-wrap:anywhere] sm:text-base"><strong>{alternative.label})</strong> {cleanExamText(alternative.content)}</span>
         </label>)}
       </fieldset>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
