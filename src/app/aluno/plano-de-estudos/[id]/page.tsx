@@ -165,6 +165,60 @@ async function PlanoEstudosContent({
     performanceBySession.set(attempt.study_session_id, current);
   }
 
+  const progressSessions = (sessions ?? []).filter((session) => session.status !== "cancelled");
+  const completedProgressSessions = progressSessions.filter((session) =>
+    Boolean(session.completed_at) || session.status === "completed",
+  );
+  const inProgressSessions = progressSessions.filter((session) =>
+    !session.completed_at && session.status === "in_progress",
+  );
+  const nowForProgress = new Date();
+  const overdueSessions = progressSessions.filter((session) =>
+    !session.completed_at &&
+    session.status !== "completed" &&
+    session.status !== "in_progress" &&
+    Boolean(session.planned_for) &&
+    Date.parse(session.planned_for as string) < nowForProgress.getTime(),
+  );
+  const pendingSessions = Math.max(0, progressSessions.length - completedProgressSessions.length - inProgressSessions.length);
+  const completionPercentage = progressSessions.length
+    ? Math.round((completedProgressSessions.length / progressSessions.length) * 100)
+    : 0;
+  const totalStudyMinutes = completedProgressSessions.reduce((total, session) =>
+    total + (typeof session.duration_minutes === "number" && session.duration_minutes >= 0 ? session.duration_minutes : 0),
+  0);
+  const dateParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Manaus", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(nowForProgress);
+  const dateValues = Object.fromEntries(dateParts.map((part) => [part.type, part.value]));
+  const todayKey = `${dateValues.year}-${dateValues.month}-${dateValues.day}`;
+  const [todayYear, todayMonth, todayDay] = todayKey.split("-").map(Number);
+  const todayUtc = new Date(Date.UTC(todayYear, todayMonth - 1, todayDay));
+  const weekStartUtc = new Date(Date.UTC(todayYear, todayMonth - 1, todayDay - ((todayUtc.getUTCDay() + 6) % 7)));
+  const weekStartKey = weekStartUtc.toISOString().slice(0, 10);
+  const weekStartTimestamp = new Date(`${weekStartKey}T00:00:00-04:00`).getTime();
+  const weeklyStudyMinutes = completedProgressSessions.reduce((total, session) => {
+    const completedAt = session.completed_at ? Date.parse(session.completed_at) : Number.NaN;
+    return Number.isFinite(completedAt) && completedAt >= weekStartTimestamp &&
+      typeof session.duration_minutes === "number" && session.duration_minutes >= 0
+      ? total + session.duration_minutes
+      : total;
+  }, 0);
+  const weeklyGoal = typeof plan.weekly_goal_minutes === "number" ? plan.weekly_goal_minutes : 0;
+  const weeklyGoalPercentage = weeklyGoal > 0
+    ? Math.min(100, Math.round((weeklyStudyMinutes / weeklyGoal) * 100))
+    : null;
+  const progressBySubject = new Map<string, { total: number; completed: number }>();
+  for (const session of progressSessions) {
+    const relation = Array.isArray(session.subject) ? session.subject[0] : session.subject;
+    const subjectName = relation?.name ?? "Sem disciplina";
+    const current = progressBySubject.get(subjectName) ?? { total: 0, completed: 0 };
+    current.total += 1;
+    if (session.completed_at || session.status === "completed") current.completed += 1;
+    progressBySubject.set(subjectName, current);
+  }
+  const subjectProgress = [...progressBySubject.entries()].sort((a, b) => a[0].localeCompare(b[0], "pt-BR"));
+
   const messages: Record<string, string> = {
     "plano-salvo": "Dados do plano atualizados.",
     "sessao-salva": "Sessão de estudo salva.",
@@ -194,6 +248,83 @@ async function PlanoEstudosContent({
         {query.resultado && messages[query.resultado] && (
           <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">{messages[query.resultado]}</p>
         )}
+
+        <section className="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm sm:p-7">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-bold uppercase tracking-wide text-blue-700">Acompanhamento</p>
+              <h2 className="mt-1 text-xl font-bold text-blue-950">Progresso do plano</h2>
+              <p className="mt-1 text-sm text-slate-600">Veja o que já concluiu e como está avançando em cada disciplina.</p>
+            </div>
+            <span className="rounded-full bg-blue-50 px-3 py-1 text-sm font-bold text-blue-900">{completionPercentage}% concluído</span>
+          </div>
+          <div className="mt-5 h-3 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Progresso geral do plano" aria-valuemin={0} aria-valuemax={100} aria-valuenow={completionPercentage}>
+            <div className="h-full rounded-full bg-blue-800 transition-all" style={{ width: `${completionPercentage}%` }} />
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl bg-slate-50 p-3">
+              <strong className="block text-2xl text-blue-950">{completedProgressSessions.length}</strong>
+              <span className="text-xs text-slate-600">Concluídas</span>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-3">
+              <strong className="block text-2xl text-blue-950">{pendingSessions}</strong>
+              <span className="text-xs text-slate-600">Pendentes</span>
+            </div>
+            <div className="rounded-xl bg-amber-50 p-3">
+              <strong className="block text-2xl text-amber-800">{overdueSessions.length}</strong>
+              <span className="text-xs text-amber-800">Atrasadas</span>
+            </div>
+            <div className="rounded-xl bg-blue-50 p-3">
+              <strong className="block text-2xl text-blue-900">{inProgressSessions.length}</strong>
+              <span className="text-xs text-blue-900">Em andamento</span>
+            </div>
+          </div>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 p-4">
+              <h3 className="font-semibold text-blue-950">Tempo de estudo concluído</h3>
+              <p className="mt-1 text-2xl font-extrabold text-blue-950">{Math.floor(totalStudyMinutes / 60)}h {totalStudyMinutes % 60}min</p>
+              <p className="text-xs text-slate-500">Somatório das atividades concluídas.</p>
+            </div>
+            <div className="rounded-xl border border-slate-200 p-4">
+              <h3 className="font-semibold text-blue-950">Meta desta semana</h3>
+              {weeklyGoal > 0 ? (
+                <>
+                  <p className="mt-1 text-2xl font-extrabold text-blue-950">{Math.floor(weeklyStudyMinutes / 60)}h {weeklyStudyMinutes % 60}min <span className="text-sm font-medium text-slate-500">/ {Math.floor(weeklyGoal / 60)}h {weeklyGoal % 60}min</span></p>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-full rounded-full bg-emerald-600" style={{ width: `${weeklyGoalPercentage}%` }} />
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">{weeklyGoalPercentage}% da meta semanal atingida.</p>
+                </>
+              ) : (
+                <p className="mt-2 text-sm text-slate-600">Defina uma meta semanal nos dados do plano para acompanhar seu ritmo.</p>
+              )}
+            </div>
+          </div>
+          <div className="mt-5">
+            <h3 className="font-semibold text-blue-950">Progresso por disciplina</h3>
+            {subjectProgress.length ? (
+              <div className="mt-3 space-y-3">
+                {subjectProgress.map(([subjectName, progress]) => {
+                  const percentage = Math.round((progress.completed / progress.total) * 100);
+                  return (
+                    <div key={subjectName}>
+                      <div className="flex items-center justify-between gap-3 text-sm">
+                        <span className="font-medium text-slate-700">{subjectName}</span>
+                        <span className="shrink-0 text-slate-500">{progress.completed}/{progress.total} · {percentage}%</span>
+                      </div>
+                      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
+                        <div className="h-full rounded-full bg-blue-700" style={{ width: `${percentage}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="mt-2 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">Adicione sessões ao cronograma para começar a acompanhar seu progresso.</p>
+            )}
+          </div>
+          {sessionsError && <p role="alert" className="mt-4 text-sm text-red-700">Não foi possível carregar os dados completos de progresso. Atualize a página para tentar novamente.</p>}
+        </section>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
           <h2 className="text-xl font-bold text-blue-950">Dados do plano</h2>
