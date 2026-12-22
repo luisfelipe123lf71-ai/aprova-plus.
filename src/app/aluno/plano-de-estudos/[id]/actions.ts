@@ -287,3 +287,26 @@ export async function detachStudyQuestion(formData: FormData) {
   if (error) contentRedirect(planId, "erro");
   contentRedirect(planId, "conteudo-removido");
 }
+
+
+export async function startStudySession(formData: FormData) {
+  const { supabase, userId } = await getStudent();
+  const planId = String(formData.get("plan_id") ?? "").trim();
+  const sessionId = String(formData.get("session_id") ?? "").trim();
+  if (!uuidPattern.test(planId) || !uuidPattern.test(sessionId)) redirect("/aluno#planos");
+
+  const { data: session, error: sessionError } = await supabase.from("study_sessions")
+    .select("id, status, started_at, completed_at")
+    .eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId).maybeSingle();
+  if (sessionError || !session) redirect("/aluno#planos");
+  if (session.completed_at || session.status === "completed") {
+    redirect(`/aluno/plano-de-estudos/${planId}#sessao-${sessionId}`);
+  }
+
+  const { error } = await supabase.from("study_sessions").update({
+    status: "in_progress",
+    started_at: session.started_at ?? new Date().toISOString(),
+  }).eq("id", sessionId).eq("study_plan_id", planId).eq("user_id", userId);
+  if (error) redirect(`/aluno/plano-de-estudos/${planId}/estudar?erro=iniciar`);
+  redirect(`/aluno/plano-de-estudos/${planId}#sessao-${sessionId}`);
+}
