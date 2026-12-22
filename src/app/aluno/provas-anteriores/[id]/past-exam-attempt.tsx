@@ -8,7 +8,15 @@ type Alternative = { id: string; label: string; content: string };
 type Question = { id: string; statement: string; alternatives: Alternative[] };
 type Result = { correct: number; total: number; details: { questionId: string; selectedId: string; correctId: string; isCorrect: boolean }[] };
 
-function cleanExamText(value: string) {\n  return value\n    .replace(/\\s*[A-Za-z0-9+/]{4,}:[A-Za-z0-9+/]{16,}={0,2}\\s*/g, " ")\n    .replace(/\\bpcimarkpci\\b[\\s\\S]*$/i, "")\n    .replace(/\\b[A-Za-z0-9+/]{32,}={0,2}\\b/g, "")\n    .trim();\n}\n\nfunction QuestionContent({ statement, compact = false }: { statement: string; compact?: boolean }) {
+function cleanExamText(value: string) {
+  return value
+    .replace(/\s*[A-Za-z0-9+/]{4,}:[A-Za-z0-9+/]{16,}={0,2}\s*/g, " ")
+    .replace(/\bpcimarkpci\b[\s\S]*$/i, "")
+    .replace(/\b[A-Za-z0-9+/]{32,}={0,2}\b/g, "")
+    .trim();
+}
+
+function QuestionContent({ statement, compact = false }: { statement: string; compact?: boolean }) {
   const withoutMetadata = statement
     .replace(/\s*[A-Za-z0-9+/]{4,}:[A-Za-z0-9+/]{16,}={0,2}\s*/g, " ")
     .trimStart();
