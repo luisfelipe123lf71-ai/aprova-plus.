@@ -28,7 +28,7 @@ type AlternativeRow = {
 
 type SubjectRow = { id: string; name: string };
 
-function formatDate(value: string): string {
+function cleanHistoryText(value: string): string {\n  return value\n    .replace(/\\s*[A-Za-z0-9+/]{4,}:[A-Za-z0-9+/]{16,}={0,2}\\s*/g, " ")\n    .replace(/\\bpcimarkpci\\b[\\s\\S]*$/i, "")\n    .replace(/\\b[A-Za-z0-9+/]{32,}={0,2}\\b/g, "")\n    .trim();\n}\n\nfunction formatDate(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Data não disponível";
   return date.toLocaleString("pt-BR", {
@@ -128,7 +128,7 @@ async function AlunoHistoricoContent() {
         </div>
       </header>
 
-      <section className="mx-auto max-w-6xl px-6 py-10">
+      <section className="mx-auto w-full min-w-0 max-w-6xl overflow-x-hidden px-3 py-7 sm:px-6 sm:py-10">
         <p className="font-bold uppercase tracking-widest text-amber-600">Área do aluno</p>
         <h1 className="mt-2 text-3xl font-extrabold text-blue-950">Histórico de questões</h1>
         <p className="mt-3 text-slate-600">
@@ -197,12 +197,12 @@ async function AlunoHistoricoContent() {
                           <span className="text-xs text-slate-500">{formatDate(attempt.answered_at)}</span>
                         </div>
                         <p className="mt-4 min-w-0 whitespace-pre-wrap break-words text-sm font-semibold leading-7 text-blue-950 [overflow-wrap:anywhere] sm:text-base sm:leading-8">
-                          {question?.statement ?? "O enunciado desta questão não está disponível."}
+                          {question ? cleanHistoryText(question.statement) : "O enunciado desta questão não está disponível."}
                         </p>
                         {subjectName && <p className="mt-2 text-xs font-semibold text-slate-500">{subjectName}</p>}
                         <p className="mt-3 break-words text-sm leading-7 text-slate-700 [overflow-wrap:anywhere] sm:text-base">
                           <strong>Sua resposta:</strong>{" "}
-                          {alternative ? `${alternative.label}) ${alternative.content}` : "Alternativa não disponível"}
+                          {alternative ? `${alternative.label}) ${cleanHistoryText(alternative.content)}` : "Alternativa não disponível"}
                         </p>
                         {question?.explanation && (
                           <div className="mt-4 min-w-0 rounded-xl bg-blue-50 p-3 sm:p-4">
