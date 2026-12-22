@@ -70,7 +70,7 @@ function QuestionCard({ question, studySessionId }: { question: PracticeQuestion
         )}
       </div>
 
-      <div className="mt-4 min-w-0 whitespace-pre-wrap break-words text-sm font-bold leading-7 text-blue-950 [overflow-wrap:anywhere] sm:text-base sm:leading-8">
+      <div className="mt-4 w-full min-w-0 max-w-full whitespace-pre-wrap break-words text-sm font-bold leading-7 text-blue-950 [overflow-wrap:anywhere] sm:text-base sm:leading-8">
         {cleanQuestionText(question.statement)}
       </div>
 
@@ -90,7 +90,7 @@ function QuestionCard({ question, studySessionId }: { question: PracticeQuestion
               : "border-slate-200 bg-white text-slate-800 hover:border-blue-300";
 
           return (
-            <label key={alternative.id} className={"flex min-w-0 cursor-pointer gap-3 rounded-xl border p-3 transition sm:p-4 " + style}>
+            <label key={alternative.id} className={"flex w-full min-w-0 max-w-full cursor-pointer gap-3 overflow-hidden rounded-xl border p-3 transition sm:p-4 " + style}>
               <input
                 type="radio"
                 name={"question-" + question.id}
@@ -99,9 +99,9 @@ function QuestionCard({ question, studySessionId }: { question: PracticeQuestion
                 onChange={() => setSelectedId(alternative.id)}
                 className="mt-1 h-4 w-4 shrink-0 accent-blue-950"
               />
-              <span className="min-w-0 break-words text-sm leading-7 [overflow-wrap:anywhere] sm:text-base sm:leading-7">
+              <span className="block min-w-0 flex-1 break-words text-sm leading-7 [overflow-wrap:anywhere] sm:text-base sm:leading-7">
                 <strong className="mr-2">{alternative.label})</strong>
-                {alternative.content}
+                {cleanQuestionText(alternative.content)}
                 {result && isCorrect && <span className="ml-2 font-bold">✓ Correta</span>}
                 {result && isSelected && !isCorrect && <span className="ml-2 font-bold">Sua resposta</span>}
               </span>
