@@ -88,17 +88,17 @@ export default function PastExamAttempt({ title, questions }: { title: string; q
     return <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:mt-8 sm:p-6">
       <p className="text-sm font-bold uppercase tracking-wider text-emerald-700">Prova concluída</p>
       <h2 className="mt-2 text-2xl font-extrabold text-blue-950">Você acertou {result.correct} de {result.total} questões</h2>
-      <p className="mt-1 text-slate-600">Aproveitamento: {Math.round(result.correct / result.total * 100)}%</p>
+      <p className="mt-1 text-slate-600">Aproveitamento: {Math.round(result.correct / result.total * 100)}% · {result.total - result.details.length} em branco</p>
       <div className="mt-6 space-y-4">
         {questions.map((question, i) => {
           const detail = result.details.find((item) => item.questionId === question.id);
           const correct = question.alternatives.find((item) => item.id === detail?.correctId);
           const chosen = question.alternatives.find((item) => item.id === detail?.selectedId);
           return <article key={question.id} className="rounded-xl border border-slate-200 p-4">
-            <p className="font-bold text-blue-950">Questão {i + 1} — {detail?.isCorrect ? "Correta" : "Incorreta"}</p>
+            <p className="font-bold text-blue-950">Questão {i + 1} — {!detail ? "Em branco" : detail.isCorrect ? "Correta" : "Incorreta"}</p>
             <div className="mt-3"><QuestionContent statement={question.statement} compact /></div>
-            <p className="mt-2 text-sm text-slate-600">Sua resposta: {chosen?.label ?? "Não respondida"}</p>
-            <p className="text-sm font-semibold text-emerald-800">Gabarito: {correct?.label ?? "—"}</p>
+            <p className="mt-2 text-sm text-slate-600">Sua resposta: {chosen?.label ?? "Não respondida (contabilizada como erro)"}</p>
+            <p className="text-sm font-semibold text-emerald-800">Gabarito: {detail ? (correct?.label ?? "Indisponível") : "Não exibido para questão em branco"}</p>
           </article>;
         })}
       </div>
