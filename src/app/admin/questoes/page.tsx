@@ -122,16 +122,6 @@ async function AdminQuestoesContent({
       adminRedirect("/admin/questoes?resultado=dados-invalidos");
     }
 
-    if (topicId) {
-      const { data: topic, error: topicError } = await client
-        .from("topics")
-        .select("id")
-        .eq("id", topicId)
-        .eq("subject_id", subjectId)
-        .maybeSingle();
-      if (topicError || !topic) adminRedirect("/admin/questoes?resultado=topico-invalido");
-    }
-
     const values = {
       statement,
       explanation: explanation || null,
@@ -145,119 +135,31 @@ async function AdminQuestoesContent({
       is_published: isPublished,
     };
 
-    let questionId = id;
-    if (id) {
-      const { data: updated, error: updateError } = await client
-        .from("questions")
-        .update(values)
-        .eq("id", id)
-        .select("id")
-        .maybeSingle();
-      if (updateError) adminRedirect("/admin/questoes?resultado=erro");
-      if (!updated) adminRedirect("/admin/questoes?resultado=nao-encontrada");
-    } else {
-      const { data: created, error: insertError } = await client
-        .from("questions")
-        .insert(values)
-        .select("id")
-        .single();
-      if (insertError || !created) adminRedirect("/admin/questoes?resultado=erro");
-      questionId = created.id;
-    }
-
-    const { data: oldAlternatives, error: alternativesReadError } = await client
-      .from("alternatives")
-      .select("id, label, content, sort_order")
-      .eq("question_id", questionId);
-    if (alternativesReadError) adminRedirect("/admin/questoes?resultado=alternativas-erro");
-
-    const existing = (oldAlternatives ?? []) as Alternative[];
-    const savedIds: Record<string, string> = {};
-
-    for (const answer of answers) {
-      const old = existing.find((item) => item.label === answer.label);
-      if (old) {
-        const { data: updated, error: updateError } = await client
-          .from("alternatives")
-          .update({ content: answer.content, sort_order: labels.indexOf(answer.label as (typeof labels)[number]) + 1 })
-          .eq("id", old.id)
-          .eq("question_id", questionId)
-          .select("id")
-          .maybeSingle();
-        if (updateError || !updated) adminRedirect("/admin/questoes?resultado=alternativas-erro");
-        savedIds[answer.label] = updated.id;
-      } else {
-        const { data: inserted, error: insertError } = await client
-          .from("alternatives")
-          .insert({
-            question_id: questionId,
-            label: answer.label,
-            content: answer.content,
-            sort_order: labels.indexOf(answer.label as (typeof labels)[number]) + 1,
-          })
-          .select("id")
-          .single();
-        if (insertError || !inserted) adminRedirect("/admin/questoes?resultado=alternativas-erro");
-        savedIds[answer.label] = inserted.id;
-      }
-    }
-
-    const correctAlternativeId = savedIds[correctLabel];
-    const { error: answerKeyError } = await client.rpc("admin_set_question_answer_key", {
-      p_question_id: questionId,
-      p_correct_alternative_id: correctAlternativeId,
+    const { data: savedQuestionId, error: saveError } = await client.rpc("admin_save_question", {
+      p_question_id: id || null,
+      p_question: values,
+      p_alternatives: answers.map((answer, index) => ({
+        label: answer.label,
+        content: answer.content,
+        sort_order: index + 1,
+      })),
+      p_correct_label: correctLabel,
+      p_mock_exam_id: mockExamId || null,
+      p_past_exam_id: pastExamId || null,
     });
-    if (answerKeyError) adminRedirect("/admin/questoes?resultado=gabarito-erro");
 
-    const obsoleteIds = existing
-      .filter((item) => !answers.some((answer) => answer.label === item.label))
-      .map((item) => item.id);
-    if (obsoleteIds.length) {
-      const { error: deleteError } = await client
-        .from("alternatives")
-        .delete()
-        .in("id", obsoleteIds)
-        .eq("question_id", questionId);
-      if (deleteError) adminRedirect("/admin/questoes?resultado=alternativas-erro");
-    }
-
-    if (mockExamId && isPublished) {
-      const { data: mock, error: mockError } = await client.from("mock_exams")
-        .select("id,exam_id").eq("id", mockExamId).maybeSingle();
-      if (mockError || !mock || mock.exam_id !== examId) adminRedirect("/admin/questoes?resultado=contexto-invalido");
-      const { data: existingLink, error: linkReadError } = await client.from("mock_questions")
-        .select("question_id").eq("mock_exam_id", mockExamId).eq("question_id", questionId).maybeSingle();
-      if (linkReadError) adminRedirect("/admin/questoes?resultado=vinculo-erro");
-      if (!existingLink) {
-        const { data: lastLink, error: lastError } = await client.from("mock_questions")
-          .select("sort_order").eq("mock_exam_id", mockExamId).order("sort_order", { ascending: false }).limit(1).maybeSingle();
-        if (lastError) adminRedirect("/admin/questoes?resultado=vinculo-erro");
-        const { error: linkError } = await client.from("mock_questions").insert({
-          mock_exam_id: mockExamId, question_id: questionId, sort_order: (lastLink?.sort_order ?? 0) + 1,
-        });
-        if (linkError) adminRedirect("/admin/questoes?resultado=vinculo-erro");
+    if (saveError || !savedQuestionId) {
+      const message = saveError?.message?.toLowerCase() ?? "";
+      if (message.includes("tópico") || message.includes("topico")) {
+        adminRedirect("/admin/questoes?resultado=topico-invalido");
       }
-    }
-
-    if (pastExamId && isPublished) {
-      const { data: pastExam, error: pastExamError } = await client.from("past_exams")
-        .select("id,exam_id").eq("id", pastExamId).maybeSingle();
-      if (pastExamError || !pastExam || pastExam.exam_id !== examId) adminRedirect("/admin/questoes?resultado=contexto-invalido");
-      const { data: existingLink, error: linkReadError } = await client.from("past_exam_questions")
-        .select("question_id").eq("past_exam_id", pastExamId).eq("question_id", questionId).maybeSingle();
-      if (linkReadError) adminRedirect("/admin/questoes?resultado=vinculo-erro");
-      if (!existingLink) {
-        const { data: lastLink, error: lastError } = await client.from("past_exam_questions")
-          .select("question_number,display_order").eq("past_exam_id", pastExamId)
-          .order("display_order", { ascending: false }).limit(1).maybeSingle();
-        if (lastError) adminRedirect("/admin/questoes?resultado=vinculo-erro");
-        const { error: linkError } = await client.from("past_exam_questions").insert({
-          past_exam_id: pastExamId, question_id: questionId,
-          question_number: (lastLink?.question_number ?? 0) + 1,
-          display_order: (lastLink?.display_order ?? 0) + 1,
-        });
-        if (linkError) adminRedirect("/admin/questoes?resultado=vinculo-erro");
+      if (message.includes("contexto") || message.includes("simulado") || message.includes("prova anterior")) {
+        adminRedirect("/admin/questoes?resultado=contexto-invalido");
       }
+      if (message.includes("não encontrada") || message.includes("nao encontrada")) {
+        adminRedirect("/admin/questoes?resultado=nao-encontrada");
+      }
+      adminRedirect("/admin/questoes?resultado=erro");
     }
 
     const contextQuery = mockExamId ? "&exam_id=" + examId + "&mock_exam_id=" + mockExamId :
