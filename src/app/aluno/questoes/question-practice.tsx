@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { submitQuestionAttempt } from "./actions";
 
 type PracticeAlternative = { id: string; label: string; content: string };
@@ -22,12 +23,13 @@ type Result = {
 
 const difficultyLabels = { easy: "Fácil", medium: "Média", hard: "Difícil" };
 
-function QuestionCard({ question }: { question: PracticeQuestion }) {
+function QuestionCard({ question, studySessionId }: { question: PracticeQuestion; studySessionId?: string }) {
   const [selectedId, setSelectedId] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
   const [startedAt] = useState(() => Date.now());
   const [pending, startTransition] = useTransition();
+  const router = useRouter();
 
   function handleSubmit() {
     if (!selectedId || result || pending) return;
@@ -35,7 +37,7 @@ function QuestionCard({ question }: { question: PracticeQuestion }) {
     const duration = Math.min(86400, Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
 
     startTransition(async () => {
-      const response = await submitQuestionAttempt(question.id, selectedId, duration);
+      const response = await submitQuestionAttempt(question.id, selectedId, duration, studySessionId);
       if (!response.ok) {
         setError(response.message);
         return;
@@ -45,6 +47,7 @@ function QuestionCard({ question }: { question: PracticeQuestion }) {
         correctAlternativeId: response.correctAlternativeId,
         explanation: response.explanation,
       });
+      if (studySessionId) router.refresh();
     });
   }
 
@@ -133,9 +136,13 @@ function QuestionCard({ question }: { question: PracticeQuestion }) {
 export default function QuestionPractice({
   questions,
   subjects,
+  showFilters = true,
+  studySessionId,
 }: {
   questions: PracticeQuestion[];
   subjects: Subject[];
+  showFilters?: boolean;
+  studySessionId?: string;
 }) {
   const [subjectId, setSubjectId] = useState("all");
   const [search, setSearch] = useState("");
@@ -155,7 +162,7 @@ export default function QuestionPractice({
 
   return (
     <div className="mt-8">
-      <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
+      {showFilters && <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
         <label className="text-sm font-semibold text-slate-700">
           Disciplina
           <select value={subjectId} onChange={(event) => setSubjectId(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3">
@@ -167,7 +174,7 @@ export default function QuestionPractice({
           Buscar questão
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Digite uma palavra do enunciado" className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
         </label>
-      </div>
+      </div>}
 
       <p className="mt-5 text-sm text-slate-600" aria-live="polite">
         {filteredQuestions.length} {filteredQuestions.length === 1 ? "questão disponível" : "questões disponíveis"}
@@ -175,7 +182,7 @@ export default function QuestionPractice({
 
       {filteredQuestions.length ? (
         <div className="mt-4 space-y-4">
-          {filteredQuestions.map((question) => <QuestionCard key={question.id} question={question} />)}
+          {filteredQuestions.map((question) => <QuestionCard key={question.id} question={question} studySessionId={studySessionId} />)}
         </div>
       ) : (
         <p className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">

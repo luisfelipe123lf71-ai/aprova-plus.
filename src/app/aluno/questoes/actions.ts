@@ -12,8 +12,10 @@ export async function submitQuestionAttempt(
   questionId: string,
   selectedAlternativeId: string,
   durationSeconds: number,
+  studySessionId?: string,
 ): Promise<AnswerSubmissionResult> {
   if (!uuidPattern.test(questionId) || !uuidPattern.test(selectedAlternativeId) ||
+      (studySessionId !== undefined && !uuidPattern.test(studySessionId)) ||
       !Number.isInteger(durationSeconds) || durationSeconds < 0 || durationSeconds > 86400) {
     return { ok: false, message: "Não foi possível enviar essa resposta. Atualize a página e tente novamente." };
   }
@@ -32,6 +34,7 @@ export async function submitQuestionAttempt(
     p_question_id: questionId,
     p_selected_alternative_id: selectedAlternativeId,
     p_duration_seconds: durationSeconds,
+    p_study_session_id: studySessionId ?? null,
   });
 
   if (error) {
