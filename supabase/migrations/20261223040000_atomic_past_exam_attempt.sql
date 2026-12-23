@@ -33,7 +33,7 @@ BEGIN
   END IF;
 
   IF p_past_exam_id IS NULL OR p_attempt_group_id IS NULL
-     OR jsonb_typeof(p_answers) <> 'array'
+     OR p_answers IS NULL OR jsonb_typeof(p_answers) IS DISTINCT FROM 'array'
      OR jsonb_array_length(p_answers) > 300 THEN
     RAISE EXCEPTION 'Dados da tentativa inválidos.'
       USING ERRCODE = '22023';
