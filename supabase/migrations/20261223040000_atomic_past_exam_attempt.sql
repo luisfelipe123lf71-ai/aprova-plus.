@@ -115,6 +115,25 @@ BEGIN
     ON CONFLICT (user_id, attempt_group_id, question_id)
       WHERE attempt_group_id IS NOT NULL
       DO NOTHING;
+
+    SELECT count(*)::integer INTO v_existing_count
+    FROM public.question_attempts qa
+    WHERE qa.user_id = v_user_id
+      AND qa.attempt_group_id = p_attempt_group_id;
+
+    IF v_existing_count <> v_answer_count OR EXISTS (
+      SELECT 1
+      FROM jsonb_to_recordset(p_answers) AS a(question_id uuid, selected_alternative_id uuid)
+      LEFT JOIN public.question_attempts qa
+        ON qa.user_id = v_user_id
+       AND qa.attempt_group_id = p_attempt_group_id
+       AND qa.question_id = a.question_id
+       AND qa.selected_alternative_id = a.selected_alternative_id
+      WHERE qa.id IS NULL
+    ) THEN
+      RAISE EXCEPTION 'O identificador desta tentativa já foi usado com outras respostas.'
+        USING ERRCODE = '23505';
+    END IF;
   END IF;
 
   RETURN QUERY
