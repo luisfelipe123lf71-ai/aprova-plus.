@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { submitQuestionAttempt } from "../../questoes/actions";
+import { submitPastExamAttempt } from "../../questoes/actions";
 
 type Alternative = { id: string; label: string; content: string };
 type Question = { id: string; statement: string; alternatives: Alternative[] };
@@ -53,11 +53,12 @@ function QuestionContent({ statement, compact = false }: { statement: string; co
   );
 }
 
-export default function PastExamAttempt({ title, questions }: { title: string; questions: Question[] }) {
+export default function PastExamAttempt({ pastExamId, title, questions }: { pastExamId: string; title: string; questions: Question[] }) {
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
+  const [attemptGroupId] = useState(() => crypto.randomUUID());
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const current = questions[index];
@@ -68,17 +69,21 @@ export default function PastExamAttempt({ title, questions }: { title: string; q
     if (pending || result || !questions.length) return;
     setError("");
     startTransition(async () => {
-      const details: Result["details"] = [];
-      for (const question of questions) {
-        const selectedId = answers[question.id];
-        if (!selectedId) continue;
-        const response = await submitQuestionAttempt(question.id, selectedId, 0);
-        if (!response.ok) {
-          setError(response.message);
-          return;
-        }
-        details.push({ questionId: question.id, selectedId, correctId: response.correctAlternativeId, isCorrect: response.isCorrect });
+      const submittedAnswers = questions.flatMap((question) => {
+        const selectedAlternativeId = answers[question.id];
+        return selectedAlternativeId ? [{ questionId: question.id, selectedAlternativeId }] : [];
+      });
+      const response = await submitPastExamAttempt(pastExamId, attemptGroupId, submittedAnswers);
+      if (!response.ok) {
+        setError(response.message);
+        return;
       }
+      const details: Result["details"] = response.details.map((item) => ({
+        questionId: item.questionId,
+        selectedId: item.selectedId,
+        correctId: item.correctAlternativeId,
+        isCorrect: item.isCorrect,
+      }));
       setResult({ correct: details.filter((item) => item.isCorrect).length, total: questions.length, details });
       router.refresh();
     });
