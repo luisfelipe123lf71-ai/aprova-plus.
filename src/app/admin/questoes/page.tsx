@@ -220,10 +220,7 @@ async function AdminQuestoesContent({
     "topico-invalido": "O tópico selecionado não pertence à disciplina escolhida.",
     erro: "Não foi possível salvar a questão.",
     "nao-encontrada": "A questão que você tentou editar não foi encontrada.",
-    "alternativas-erro": "A questão foi salva, mas houve uma falha ao atualizar as alternativas. Revise e salve novamente.",
-    "gabarito-erro": "Não foi possível gravar o gabarito. Confira as alternativas e tente novamente.",
     "contexto-invalido": "O simulado ou prova anterior não pertence ao concurso selecionado.",
-    "vinculo-erro": "A questão foi salva, mas não foi possível vinculá-la ao simulado ou prova anterior. Revise os vínculos e tente novamente.",
   };
 
   const loadError = questionsError || examsError || boardsError || subjectsError || topicsError || allAlternativesError;
