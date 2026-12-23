@@ -21,7 +21,7 @@ BEGIN
   IF p_past_exam_id IS NULL OR cardinality(v_ids) > 300 THEN
     RAISE EXCEPTION 'Dados inválidos para vincular questões.' USING ERRCODE = '22023';
   END IF;
-  IF cardinality(v_ids) <> (SELECT count(DISTINCT x) FROM unnest(v_ids) AS x) THEN
+  IF cardinality(v_ids) <> (SELECT count(DISTINCT item_id) FROM unnest(v_ids) AS items(item_id)) THEN
     RAISE EXCEPTION 'A lista contém questões duplicadas.' USING ERRCODE = '22023';
   END IF;
 
