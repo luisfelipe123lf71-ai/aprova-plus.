@@ -55,7 +55,7 @@ async function PastExamAttemptContent({ params }: { params: Promise<{ id: string
       <h1 className="mt-2 text-2xl font-extrabold text-blue-950 sm:text-3xl">{exam.title}</h1>
       <p className="mt-2 text-sm text-slate-600">{exam.year} · {questions.length} questões</p>
       {exam.description?.includes("TESTE") && <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Esta é uma prova de teste. As questões foram preparadas para validar a experiência de resolução.</p>}
-      {questions.length ? <PastExamAttempt title={exam.title} questions={questions} /> : <p className="mt-8 rounded-xl bg-white p-6">Esta prova ainda não possui questões disponíveis.</p>}
+      {questions.length ? <PastExamAttempt pastExamId={id} title={exam.title} questions={questions} /> : <p className="mt-8 rounded-xl bg-white p-6">Esta prova ainda não possui questões disponíveis.</p>}
     </section>
   </main>;
 }
