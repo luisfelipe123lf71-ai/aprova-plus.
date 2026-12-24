@@ -91,7 +91,7 @@ A RPC `admin_save_mock_exam` foi testada no banco de testes com claims simulados
 
 As migrations `20261224130000_revoke_public_default_privileges.sql` e `20261224140000_revoke_global_default_function_execute.sql` foram homologadas no banco de testes. A verificação prática de objetos temporários confirmou que novos objetos criados pelo role `postgres` no schema `public` não recebem privilégios de tabela/sequência para `anon` ou `authenticated`, nem EXECUTE de função para `PUBLIC`, `anon` ou `authenticated`. Os privilégios necessários de `service_role` foram mantidos.
 
-Essas migrations pertencem à PR #27, que permaneceu draft na última verificação. Os defaults do role interno `supabase_admin` não foram alterados.
+As migrations pertencem à PR #27. No snapshot inicial desta auditoria, a PR estava em draft. Na revisão atual do documento, a PR #27 aparece aberta, não integrada e fora do estado draft; o GitHub reporta `mergeable=false`. Os defaults do role interno `supabase_admin` não foram alterados.
 
 PR: https://github.com/luisfelipe123lf71-ai/aprova-plus./pull/27
 
