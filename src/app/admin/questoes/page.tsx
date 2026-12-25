@@ -49,7 +49,7 @@ function optionLabel(row: Row): string {
 export default function AdminQuestoesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ editar?: string; resultado?: string; codigo?: string }>;
+  searchParams: Promise<{ editar?: string; resultado?: string; codigo?: string; exam_id?: string; mock_exam_id?: string; past_exam_id?: string }>;
 }) {
   return (
     <Suspense fallback={<main className="p-8">Carregando questões...</main>}>
@@ -61,7 +61,7 @@ export default function AdminQuestoesPage({
 async function AdminQuestoesContent({
   searchParams,
 }: {
-  searchParams: Promise<{ editar?: string; resultado?: string; codigo?: string }>;
+  searchParams: Promise<{ editar?: string; resultado?: string; codigo?: string; exam_id?: string; mock_exam_id?: string; past_exam_id?: string }>;
 }) {
   await connection();
   const supabase = await createClient();
@@ -83,6 +83,8 @@ async function AdminQuestoesContent({
     const explanation = String(formData.get("explanation") ?? "").trim();
     const difficulty = String(formData.get("difficulty") ?? "");
     const examId = String(formData.get("exam_id") ?? "").trim();
+    const mockExamId = String(formData.get("mock_exam_id") ?? "").trim();
+    const pastExamId = String(formData.get("past_exam_id") ?? "").trim();
     const boardId = String(formData.get("board_id") ?? "").trim();
     const subjectId = String(formData.get("subject_id") ?? "").trim();
     const topicId = String(formData.get("topic_id") ?? "").trim();
@@ -109,22 +111,15 @@ async function AdminQuestoesContent({
       !answers.every((answer) => answer.content && answer.content.length <= 5000) ||
       !answers.some((answer) => answer.label === correctLabel) ||
       (examId && !uuidPattern.test(examId)) ||
+      (mockExamId && !uuidPattern.test(mockExamId)) ||
+      (pastExamId && !uuidPattern.test(pastExamId)) ||
+      (mockExamId && pastExamId) ||
       (boardId && !uuidPattern.test(boardId)) ||
       (subjectId && !uuidPattern.test(subjectId)) ||
       (topicId && !uuidPattern.test(topicId)) ||
       (topicId && !subjectId)
     ) {
       adminRedirect("/admin/questoes?resultado=dados-invalidos");
-    }
-
-    if (topicId) {
-      const { data: topic, error: topicError } = await client
-        .from("topics")
-        .select("id")
-        .eq("id", topicId)
-        .eq("subject_id", subjectId)
-        .maybeSingle();
-      if (topicError || !topic) adminRedirect("/admin/questoes?resultado=topico-invalido");
     }
 
     const values = {
@@ -140,83 +135,36 @@ async function AdminQuestoesContent({
       is_published: isPublished,
     };
 
-    let questionId = id;
-    if (id) {
-      const { data: updated, error: updateError } = await client
-        .from("questions")
-        .update(values)
-        .eq("id", id)
-        .select("id")
-        .maybeSingle();
-      if (updateError) adminRedirect("/admin/questoes?resultado=erro");
-      if (!updated) adminRedirect("/admin/questoes?resultado=nao-encontrada");
-    } else {
-      const { data: created, error: insertError } = await client
-        .from("questions")
-        .insert(values)
-        .select("id")
-        .single();
-      if (insertError || !created) adminRedirect("/admin/questoes?resultado=erro");
-      questionId = created.id;
-    }
-
-    const { data: oldAlternatives, error: alternativesReadError } = await client
-      .from("alternatives")
-      .select("id, label, content, sort_order")
-      .eq("question_id", questionId);
-    if (alternativesReadError) adminRedirect("/admin/questoes?resultado=alternativas-erro");
-
-    const existing = (oldAlternatives ?? []) as Alternative[];
-    const savedIds: Record<string, string> = {};
-
-    for (const answer of answers) {
-      const old = existing.find((item) => item.label === answer.label);
-      if (old) {
-        const { data: updated, error: updateError } = await client
-          .from("alternatives")
-          .update({ content: answer.content, sort_order: labels.indexOf(answer.label as (typeof labels)[number]) + 1 })
-          .eq("id", old.id)
-          .eq("question_id", questionId)
-          .select("id")
-          .maybeSingle();
-        if (updateError || !updated) adminRedirect("/admin/questoes?resultado=alternativas-erro");
-        savedIds[answer.label] = updated.id;
-      } else {
-        const { data: inserted, error: insertError } = await client
-          .from("alternatives")
-          .insert({
-            question_id: questionId,
-            label: answer.label,
-            content: answer.content,
-            sort_order: labels.indexOf(answer.label as (typeof labels)[number]) + 1,
-          })
-          .select("id")
-          .single();
-        if (insertError || !inserted) adminRedirect("/admin/questoes?resultado=alternativas-erro");
-        savedIds[answer.label] = inserted.id;
-      }
-    }
-
-    const correctAlternativeId = savedIds[correctLabel];
-    const { error: answerKeyError } = await client.rpc("admin_set_question_answer_key", {
-      p_question_id: questionId,
-      p_correct_alternative_id: correctAlternativeId,
+    const { data: savedQuestionId, error: saveError } = await client.rpc("admin_save_question", {
+      p_question_id: id || null,
+      p_question: values,
+      p_alternatives: answers.map((answer, index) => ({
+        label: answer.label,
+        content: answer.content,
+        sort_order: index + 1,
+      })),
+      p_correct_label: correctLabel,
+      p_mock_exam_id: mockExamId || null,
+      p_past_exam_id: pastExamId || null,
     });
-    if (answerKeyError) adminRedirect("/admin/questoes?resultado=gabarito-erro");
 
-    const obsoleteIds = existing
-      .filter((item) => !answers.some((answer) => answer.label === item.label))
-      .map((item) => item.id);
-    if (obsoleteIds.length) {
-      const { error: deleteError } = await client
-        .from("alternatives")
-        .delete()
-        .in("id", obsoleteIds)
-        .eq("question_id", questionId);
-      if (deleteError) adminRedirect("/admin/questoes?resultado=alternativas-erro");
+    if (saveError || !savedQuestionId) {
+      const message = saveError?.message?.toLowerCase() ?? "";
+      if (message.includes("tópico") || message.includes("topico")) {
+        adminRedirect("/admin/questoes?resultado=topico-invalido");
+      }
+      if (message.includes("contexto") || message.includes("simulado") || message.includes("prova anterior")) {
+        adminRedirect("/admin/questoes?resultado=contexto-invalido");
+      }
+      if (message.includes("não encontrada") || message.includes("nao encontrada")) {
+        adminRedirect("/admin/questoes?resultado=nao-encontrada");
+      }
+      adminRedirect("/admin/questoes?resultado=erro");
     }
 
-    adminRedirect("/admin/questoes?resultado=salvo");
+    const contextQuery = mockExamId ? "&exam_id=" + examId + "&mock_exam_id=" + mockExamId :
+      pastExamId ? "&exam_id=" + examId + "&past_exam_id=" + pastExamId : "";
+    adminRedirect("/admin/questoes?resultado=" + ((mockExamId || pastExamId) && !isPublished ? "rascunho" : "salvo") + contextQuery);
   }
 
   async function deleteQuestion(formData: FormData) {
@@ -237,6 +185,9 @@ async function AdminQuestoesContent({
   }
 
   const params = await searchParams;
+  const contextualExamId = params.exam_id && uuidPattern.test(params.exam_id) ? params.exam_id : "";
+  const contextualMockId = params.mock_exam_id && uuidPattern.test(params.mock_exam_id) ? params.mock_exam_id : "";
+  const contextualPastExamId = params.past_exam_id && uuidPattern.test(params.past_exam_id) ? params.past_exam_id : "";
   const [
     { data: questions, error: questionsError },
     { data: exams, error: examsError },
@@ -261,15 +212,15 @@ async function AdminQuestoesContent({
   }
 
   const messages: Record<string, string> = {
-    salvo: "Questão salva. O gabarito foi atualizado.",
+    salvo: "Questão salva. O gabarito foi atualizado e o vínculo foi incluído quando aplicável.",
+    rascunho: "Questão salva como rascunho. Publique-a para disponibilizá-la aos alunos e incluí-la no simulado ou prova anterior.",
     excluida: "Questão excluída com sucesso.",
     "erro-excluir": "Não foi possível excluir a questão. Ela pode estar vinculada a tentativas ou provas anteriores.",
     "dados-invalidos": "Preencha o enunciado, as alternativas A–D e escolha um gabarito válido. A alternativa E é opcional.",
     "topico-invalido": "O tópico selecionado não pertence à disciplina escolhida.",
     erro: "Não foi possível salvar a questão.",
     "nao-encontrada": "A questão que você tentou editar não foi encontrada.",
-    "alternativas-erro": "A questão foi salva, mas houve uma falha ao atualizar as alternativas. Revise e salve novamente.",
-    "gabarito-erro": "Não foi possível gravar o gabarito. Confira as alternativas e tente novamente.",
+    "contexto-invalido": "O simulado ou prova anterior não pertence ao concurso selecionado.",
   };
 
   const loadError = questionsError || examsError || boardsError || subjectsError || topicsError || allAlternativesError;
@@ -320,6 +271,8 @@ async function AdminQuestoesContent({
           <p className="font-bold uppercase tracking-widest text-amber-600">Administração</p>
           <h1 className="mt-2 text-3xl font-extrabold text-blue-950">Banco de questões</h1>
           <p className="mt-2 text-slate-600">Cadastre questões, alternativas, gabaritos e explicações.</p>
+          {contextualMockId && <p className="mt-3 rounded-xl bg-blue-50 p-4 text-sm text-blue-950">A questão será adicionada automaticamente ao simulado selecionado.</p>}
+          {contextualPastExamId && <p className="mt-3 rounded-xl bg-blue-50 p-4 text-sm text-blue-950">A questão será adicionada automaticamente à prova anterior selecionada.</p>}
         </div>
 
         {message && <p role="status" className="rounded-xl bg-blue-50 p-4 text-sm text-blue-950">{message}</p>}
@@ -330,6 +283,8 @@ async function AdminQuestoesContent({
         <details className="rounded-2xl bg-white p-6 shadow-sm">
           <summary className="cursor-pointer list-none text-xl font-bold text-blue-950">Cadastrar questão <span className="float-right text-sm text-blue-700">+</span></summary>
         <form action={saveQuestion} className="mt-4 space-y-5 rounded-2xl bg-slate-50 p-6 shadow-sm">
+          {contextualMockId && <input type="hidden" name="mock_exam_id" value={contextualMockId} />}
+          {contextualPastExamId && <input type="hidden" name="past_exam_id" value={contextualPastExamId} />}
           <h3 className="text-lg font-bold text-blue-950">Cadastrar questão</h3>
 
           <label className="block text-sm font-semibold text-slate-700">Enunciado *
@@ -337,7 +292,7 @@ async function AdminQuestoesContent({
           </label>
 
           <div className="grid gap-4 md:grid-cols-2">
-            {referenceSelect("exam_id", "Concurso", (exams ?? []) as Row[], "" )}
+            {referenceSelect("exam_id", "Concurso", (exams ?? []) as Row[], contextualExamId )}
             {referenceSelect("board_id", "Banca", (boards ?? []) as Row[], "" )}
             {referenceSelect("subject_id", "Disciplina", (subjects ?? []) as Row[], "" )}
             {referenceSelect("topic_id", "Tópico", (topics ?? []) as Row[], "" )}

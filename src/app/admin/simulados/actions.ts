@@ -47,66 +47,24 @@ export async function saveMockExam(formData: FormData) {
     .from("exams").select("id,board_id").eq("id", examId).maybeSingle();
   if (examError || !exam) result("dados-invalidos");
 
-  if (boardId) {
-    const { data: board, error: boardError } = await client.from("boards").select("id").eq("id", boardId).maybeSingle();
-    if (boardError || !board) result("dados-invalidos");
-  }
-
+  // A banca do simulado precisa ser a mesma vinculada ao concurso escolhido.
+  if (boardId && boardId !== exam.board_id) result("dados-invalidos");
   if (status === "published" && questionIds.length === 0) result("publicacao-sem-questoes");
 
-  if (questionIds.length) {
-    const { data: validQuestions, error: questionError } = await client
-      .from("questions")
-      .select("id")
-      .in("id", questionIds)
-      .eq("exam_id", examId)
-      .eq("is_published", true);
-    if (questionError || (validQuestions?.length ?? 0) !== questionIds.length) result("questoes-invalidas");
-  }
+  // A função executa cabeçalho e composição em uma única transação no Postgres.
+  // Se qualquer validação ou gravação falhar, nenhuma parte do simulado é persistida.
+  const { error: saveError } = await client.rpc("admin_save_mock_exam" as never, {
+    p_mock_exam_id: id || null,
+    p_title: title,
+    p_description: description || null,
+    p_exam_id: examId,
+    p_board_id: boardId || exam.board_id || null,
+    p_duration_minutes: duration,
+    p_status: status,
+    p_question_ids: questionIds,
+  } as never);
 
-  const values = {
-    title,
-    description: description || null,
-    exam_id: examId,
-    board_id: boardId || exam.board_id || null,
-    duration_minutes: duration,
-    updated_at: new Date().toISOString(),
-  };
-
-  let mockId = id;
-  if (id) {
-    const { data: updated, error } = await client.from("mock_exams").update({ ...values, status: "draft" }).eq("id", id).select("id").maybeSingle();
-    if (error) result("erro");
-    if (!updated) result("nao-encontrado");
-  } else {
-    const { data: created, error } = await client.from("mock_exams").insert({ ...values, status: "draft" }).select("id").single();
-    if (error || !created) result("erro");
-    mockId = created.id;
-  }
-
-  if (questionIds.length) {
-    const rows = questionIds.map((questionId, index) => ({
-      mock_exam_id: mockId,
-      question_id: questionId,
-      sort_order: index + 1,
-    }));
-    const { error } = await client.from("mock_questions").upsert(rows, { onConflict: "mock_exam_id,question_id" });
-    if (error) result("erro");
-  }
-
-  const { data: existing, error: existingError } = await client
-    .from("mock_questions").select("question_id").eq("mock_exam_id", mockId);
-  if (existingError) result("erro");
-  const obsolete = (existing ?? []).map((item) => item.question_id).filter((questionId) => !questionIds.includes(questionId));
-  if (obsolete.length) {
-    const { error } = await client.from("mock_questions").delete().eq("mock_exam_id", mockId).in("question_id", obsolete);
-    if (error) result("erro");
-  }
-
-  const { error: statusError } = await client.from("mock_exams")
-    .update({ status, updated_at: new Date().toISOString() })
-    .eq("id", mockId);
-  if (statusError) result("erro");
+  if (saveError) result("erro");
 
   revalidatePath("/admin");
   revalidatePath("/admin/simulados");

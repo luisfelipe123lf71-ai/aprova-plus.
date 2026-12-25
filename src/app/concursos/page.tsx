@@ -1,6 +1,7 @@
 export const instant = false;
 
 import Link from "next/link";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import SelectExamButton from "./select-exam-button";
 
@@ -21,6 +22,7 @@ function formatDate(value: string) {
 }
 
 export default async function ConcursosPage() {
+  await connection();
   const supabase = await createClient();
 
   const { data: exams, error } = await supabase

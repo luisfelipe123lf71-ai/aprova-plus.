@@ -191,6 +191,7 @@ async function AdminSimuladosContent({
                     <div className="min-w-0 flex-1">
                       <h3 className="break-words font-bold text-blue-950">{value(mock, "title")}</h3>
                       <p className="mt-1 text-sm text-slate-600">{examNames.get(value(mock, "exam_id")) ?? "Concurso não vinculado"} · {count} {count === 1 ? "questão" : "questões"}</p>
+                      <Link href={`/admin/questoes?exam_id=${value(mock, "exam_id")}&mock_exam_id=${id}`} className="mt-3 inline-flex min-h-10 items-center rounded-lg border border-blue-900 px-4 py-2 text-sm font-semibold text-blue-950 hover:bg-blue-50">Cadastrar questão neste simulado</Link>
                       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                         <span className={"rounded-full px-3 py-1 font-semibold " + (status === "published" ? "bg-emerald-100 text-emerald-800" : status === "archived" ? "bg-slate-200 text-slate-700" : "bg-amber-100 text-amber-900")}>{statusLabel(status)}</span>
                         {value(mock, "board_id") && <span className="text-slate-500">{boardNames.get(value(mock, "board_id")) ?? "Banca"}</span>}
