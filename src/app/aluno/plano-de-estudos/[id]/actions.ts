@@ -289,6 +289,48 @@ export async function detachStudyQuestion(formData: FormData) {
 }
 
 
+
+export async function saveActivityNote(
+  sessionId: string,
+  content: string,
+): Promise<{ ok: boolean; message: string }> {
+  if (!uuidPattern.test(sessionId) || typeof content !== "string" || content.length > 10000) {
+    return { ok: false, message: "A anotação deve ter no máximo 10.000 caracteres." };
+  }
+
+  const supabase = await createClient();
+  const { data: auth, error: authError } = await supabase.auth.getClaims();
+  const userId = auth?.claims?.sub;
+  if (authError || !userId) return { ok: false, message: "Sua sessão expirou. Entre novamente." };
+  if (auth.claims.app_metadata?.role === "admin") {
+    return { ok: false, message: "As anotações estão disponíveis na Área do Aluno." };
+  }
+
+  const { data: session, error: sessionError } = await supabase.from("study_sessions")
+    .select("id,status").eq("id", sessionId).eq("user_id", userId).maybeSingle();
+  if (sessionError || !session) return { ok: false, message: "Atividade não encontrada ou sem acesso." };
+  if (session.status === "cancelled") return { ok: false, message: "Não é possível editar anotações de uma atividade cancelada." };
+
+  if (!content.trim()) {
+    const { error } = await supabase.from("study_session_notes").delete()
+      .eq("study_session_id", sessionId).eq("user_id", userId);
+    return error
+      ? { ok: false, message: "Não foi possível limpar a anotação. Tente novamente." }
+      : { ok: true, message: "Anotação removida." };
+  }
+
+  const { error } = await supabase.from("study_session_notes").upsert({
+    user_id: userId,
+    study_session_id: sessionId,
+    content: content.trim(),
+    updated_at: new Date().toISOString(),
+  }, { onConflict: "study_session_id" });
+
+  return error
+    ? { ok: false, message: "Não foi possível salvar sua anotação. Tente novamente." }
+    : { ok: true, message: "Anotação salva." };
+}
+
 export async function startStudySession(formData: FormData) {
   const { supabase, userId } = await getStudent();
   const planId = String(formData.get("plan_id") ?? "").trim();
