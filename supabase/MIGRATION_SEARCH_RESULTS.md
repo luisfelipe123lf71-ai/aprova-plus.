@@ -33,12 +33,12 @@ Nenhum dos 12 arquivos SQL ausentes foi encontrado nas árvores das branches exa
 
 As árvores completas confirmaram que os arquivos abaixo estão presentes em branches históricas. A presença em uma branch não significa que o arquivo foi integrado à branch-base desta PR, nem que sua migration esteja aplicada em produção:
 
-- `20261219170753_link_question_attempts_to_study_sessions.sql`
-- `20261219190000_add_exam_id_to_mock_exams.sql`
-- `20261220201156_create_student_study_session_notes.sql`
-- `20261220225546_add_study_session_activity_heartbeat.sql`
+- [`20261219170753_link_question_attempts_to_study_sessions.sql`](https://github.com/luisfelipe123lf71-ai/aprova-plus./blob/feature/painel-inicial-etapa-1/supabase/migrations/20261219170753_link_question_attempts_to_study_sessions.sql) — commit de registro: [`3544e048c0edfb5a0a1e5e3fe6a7539442901651`](https://github.com/luisfelipe123lf71-ai/aprova-plus./commit/3544e048c0edfb5a0a1e5e3fe6a7539442901651).
+- [`20261219190000_add_exam_id_to_mock_exams.sql`](https://github.com/luisfelipe123lf71-ai/aprova-plus./blob/feature/painel-inicial-etapa-1/supabase/migrations/20261219190000_add_exam_id_to_mock_exams.sql) — commit de registro: [`62d05794d67ba0004653456c6f17036c4f169b16`](https://github.com/luisfelipe123lf71-ai/aprova-plus./commit/62d05794d67ba0004653456c6f17036c4f169b16).
+- [`20261220201156_create_student_study_session_notes.sql`](https://github.com/luisfelipe123lf71-ai/aprova-plus./blob/feature/anotacoes-desempenho-atividade/supabase/migrations/20261220201156_create_student_study_session_notes.sql) — commit de registro: [`0e5335d78666f059e56ea3296a2117ccb4f70d51`](https://github.com/luisfelipe123lf71-ai/aprova-plus./commit/0e5335d78666f059e56ea3296a2117ccb4f70d51).
+- [`20261220225546_add_study_session_activity_heartbeat.sql`](https://github.com/luisfelipe123lf71-ai/aprova-plus./blob/feature/questoes-no-contexto/supabase/migrations/20261220225546_add_study_session_activity_heartbeat.sql) — commit de registro: [`89d5e4e1061601397e20d13f2cf5dcf22fcedd99`](https://github.com/luisfelipe123lf71-ai/aprova-plus./commit/89d5e4e1061601397e20d13f2cf5dcf22fcedd99).
 
-As localizações de referência estão registradas no documento principal `MIGRATION_RECONCILIATION.md`.
+As localizações de referência e os commits que registraram os arquivos nas branches consultadas também estão registrados no documento principal `MIGRATION_RECONCILIATION.md`. Esses SHAs identificam commits que alteraram/registraram os caminhos; não constituem prova de que os arquivos foram aplicados em produção.
 
 ## Limites da conclusão
 
