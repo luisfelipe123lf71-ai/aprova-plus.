@@ -17,7 +17,7 @@ export default function RedefinirSenhaPage() {
   const passwordHasLowercase = /[a-z]/.test(password);
   const passwordHasNumber = /[0-9]/.test(password);
   const passwordHasSymbol = Array.from("!@#$%^&*()_+-=[]{};':\"\\|<>?,./`~").some((symbol) => password.includes(symbol));
-  const passwordIsStrong = password.length >= 8 && passwordHasUppercase && passwordHasLowercase && passwordHasNumber && passwordHasSymbol;
+  const passwordIsStrong = Array.from(password).length >= 8 && passwordHasUppercase && passwordHasLowercase && passwordHasNumber && passwordHasSymbol;
 
   useEffect(() => {
     let active = true;
@@ -52,7 +52,7 @@ export default function RedefinirSenhaPage() {
       /[0-9]/.test(password) &&
       Array.from("!@#$%^&*()_+-=[]{};':\"\\|<>?,./`~").some((symbol) => password.includes(symbol));
 
-    if (password.length < 8 || !hasRequiredPasswordCharacters) {
+    if (Array.from(password).length < 8 || !hasRequiredPasswordCharacters) {
       setError("Use pelo menos 8 caracteres, incluindo letra maiúscula, minúscula, número e símbolo.");
       return;
     }
@@ -127,7 +127,7 @@ export default function RedefinirSenhaPage() {
                     : passwordIsStrong
                       ? "Senha forte: todos os requisitos foram atendidos."
                       : `Senha fraca. Inclua: ${[
-                          password.length >= 8 ? "" : "8 caracteres",
+                          Array.from(password).length >= 8 ? "" : "8 caracteres",
                           passwordHasUppercase ? "" : "letra maiúscula",
                           passwordHasLowercase ? "" : "letra minúscula",
                           passwordHasNumber ? "" : "número",
