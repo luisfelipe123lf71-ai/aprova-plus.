@@ -6,9 +6,9 @@
 
 ## Método adicional
 
-Após a criação do documento principal de reconciliação, foi feita uma nova varredura das árvores Git completas (`git/trees/{branch_sha}?recursive=1`) das branches funcionais disponíveis no repositório, incluindo `main` e `integration/aprova-plus-completo`. As respostas consultadas indicaram `truncated=false`, ou seja, as árvores retornadas não foram truncadas.
+Após a criação do documento principal de reconciliação, foi feita uma nova varredura das árvores Git completas (`git/trees/{branch_sha}?recursive=1`) das branches funcionais retornadas pelo GitHub naquele momento, incluindo `main` e `integration/aprova-plus-completo`. As respostas consultadas indicaram `truncated=false`, ou seja, as árvores retornadas não foram truncadas.
 
-Também foi consultado o endpoint de histórico de commits por caminho para cada um dos 12 arquivos listados abaixo, com `per_page=100`. Todas as consultas retornaram arrays vazios.
+Também foi consultado o endpoint de histórico de commits por caminho para cada um dos 12 arquivos listados abaixo, com `per_page=100`. Todas as consultas retornaram arrays vazios. O resultado é limitado às refs e aos dados acessíveis naquela consulta; não cobre necessariamente forks, clones locais, branches já apagadas, backups ou objetos Git inacessíveis.
 
 ## Resultado
 
@@ -31,7 +31,7 @@ Nenhum dos 12 arquivos SQL ausentes foi encontrado nas árvores das branches exa
 
 ## O que foi confirmado como presente
 
-As árvores completas confirmaram que os arquivos abaixo estão presentes em branches históricas:
+As árvores completas confirmaram que os arquivos abaixo estão presentes em branches históricas. A presença em uma branch não significa que o arquivo foi integrado à branch-base desta PR, nem que sua migration esteja aplicada em produção:
 
 - `20261219170753_link_question_attempts_to_study_sessions.sql`
 - `20261219190000_add_exam_id_to_mock_exams.sql`
@@ -42,7 +42,7 @@ As localizações de referência estão registradas no documento principal `MIGR
 
 ## Limites da conclusão
 
-O resultado significa que os arquivos ausentes não aparecem nas árvores das branches atualmente retornadas pelo GitHub e que o histórico por caminho consultado não retornou commits para eles. Isso **não prova** que nunca existiram em um clone local, Codespace, fork, backup, artifact de CI ou branch já apagada. Também não permite reconstruir com segurança o conteúdo SQL.
+O resultado significa que os arquivos ausentes não aparecem nas árvores das branches retornadas pelo GitHub na data da busca e que o histórico por caminho consultado não retornou commits para eles. Isso **não prova** que nunca existiram em um clone local, Codespace, fork, backup, artifact de CI, ref inacessível ou branch já apagada. Também não permite reconstruir com segurança o conteúdo SQL.
 
 ## Próxima fonte a investigar
 
