@@ -68,14 +68,40 @@ async function ExecutarAtividadeContent({
       .eq("study_session_id", sessionId),
   ]);
 
-  const [{ data: savedNote, error: noteError }, { data: attempts, error: attemptsError }] = await Promise.all([
+  const [{ data: savedNote, error: noteError }] = await Promise.all([
     supabase.from("study_session_notes").select("content").eq("study_session_id", sessionId).eq("user_id", userId).maybeSingle(),
-    supabase.from("question_attempts").select("id,is_correct").eq("study_session_id", sessionId).eq("user_id", userId),
   ]);
 
-  const answeredCount = attempts?.length ?? 0;
-  const correctCount = (attempts ?? []).filter((attempt) => attempt.is_correct === true).length;
-  const incorrectCount = (attempts ?? []).filter((attempt) => attempt.is_correct === false).length;
+  // Load every attempt in pages so the dashboard is not silently truncated at the API row limit.
+  const attempts: Array<{ question_id: string; is_correct: boolean | null; answered_at: string }> = [];
+  let attemptsError: { message: string } | null = null;
+  for (let offset = 0; ; offset += 1000) {
+    const { data: batch, error } = await supabase.from("question_attempts")
+      .select("question_id,is_correct,answered_at")
+      .eq("study_session_id", sessionId)
+      .eq("user_id", userId)
+      .order("answered_at", { ascending: false })
+      .range(offset, offset + 999);
+    if (error) {
+      attemptsError = error;
+      break;
+    }
+    attempts.push(...(batch ?? []));
+    if (!batch || batch.length < 1000) break;
+  }
+
+  // The first row per question is its latest answer; keep all attempts as a separate metric.
+  const latestAttemptByQuestion = new Map<string, (typeof attempts)[number]>();
+  for (const attempt of attempts) {
+    if (!latestAttemptByQuestion.has(attempt.question_id)) {
+      latestAttemptByQuestion.set(attempt.question_id, attempt);
+    }
+  }
+  const latestAttempts = [...latestAttemptByQuestion.values()];
+  const answeredCount = latestAttempts.length;
+  const attemptCount = attempts.length;
+  const correctCount = latestAttempts.filter((attempt) => attempt.is_correct === true).length;
+  const incorrectCount = latestAttempts.filter((attempt) => attempt.is_correct === false).length;
   const performancePercent = answeredCount ? Math.round((correctCount / answeredCount) * 100) : 0;
 
   const questionIds = [...new Set((questionLinks ?? []).map((item) => item.question_id))];
@@ -162,21 +188,22 @@ async function ExecutarAtividadeContent({
         </p>
       )}
 
-      <ActivityNotes sessionId={sessionId} initialContent={savedNote?.content ?? ""} disabled={isCancelled} />
+      <ActivityNotes sessionId={sessionId} initialContent={savedNote?.content ?? ""} disabled={isCancelled} loadError={Boolean(noteError)} />
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-xl font-extrabold text-blue-950">Desempenho nesta atividade</h2>
-            <p className="mt-1 text-sm text-slate-600">Resultado das respostas registradas nesta atividade.</p>
+            <p className="mt-1 text-sm text-slate-600">Aproveitamento pela resposta mais recente de cada questão.</p>
           </div>
           <p className="text-3xl font-extrabold text-blue-950">{performancePercent}%</p>
         </div>
         <div className="mt-4 h-3 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Percentual de acertos" aria-valuemin={0} aria-valuemax={100} aria-valuenow={performancePercent}>
           <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${performancePercent}%` }} />
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Respondidas</p><p className="mt-1 text-2xl font-extrabold text-slate-900">{answeredCount}</p></div>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Questões respondidas</p><p className="mt-1 text-2xl font-extrabold text-slate-900">{answeredCount}</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Tentativas</p><p className="mt-1 text-2xl font-extrabold text-slate-900">{attemptCount}</p></div>
           <div className="rounded-xl bg-emerald-50 p-3"><p className="text-xs text-emerald-700">Acertos</p><p className="mt-1 text-2xl font-extrabold text-emerald-900">{correctCount}</p></div>
           <div className="rounded-xl bg-red-50 p-3"><p className="text-xs text-red-700">Erros</p><p className="mt-1 text-2xl font-extrabold text-red-900">{incorrectCount}</p></div>
           <div className="rounded-xl bg-blue-50 p-3"><p className="text-xs text-blue-700">Aproveitamento</p><p className="mt-1 text-2xl font-extrabold text-blue-950">{performancePercent}%</p></div>
