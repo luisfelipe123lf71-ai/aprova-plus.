@@ -23,12 +23,12 @@ O histórico remoto consultado no ambiente de testes contém 24 registros até a
 
 Os seguintes arquivos foram encontrados em branches históricas e são fontes recuperáveis, embora nem todos estejam presentes no branch de trabalho atual:
 
-| Migration | Branch onde foi localizada | Observação |
+| Migration | Branch onde foi localizada | Commit que adicionou/registrou o arquivo na branch consultada | Observação |
 |---|---|---|
-| `20261219170753_link_question_attempts_to_study_sessions.sql` | `feature/painel-inicial-etapa-1` | Vincula tentativas a sessões de estudo |
-| `20261219190000_add_exam_id_to_mock_exams.sql` | `feature/painel-inicial-etapa-1` | O nome é enganoso: o arquivo contém a RPC `admin_save_mock_exam` |
-| `20261220201156_create_student_study_session_notes.sql` | `feature/anotacoes-desempenho-atividade` | Cria `study_session_notes`; a PR #14 relacionada foi encontrada aberta/não integrada na consulta histórica |
-| `20261220225546_add_study_session_activity_heartbeat.sql` | `feature/questoes-no-contexto` | Heartbeat/atividade da sessão |
+| `20261219170753_link_question_attempts_to_study_sessions.sql` | `feature/painel-inicial-etapa-1` | [`3544e048c0edfb5a0a1e5e3fe6a7539442901651`](https://github.com/luisfelipe123lf71-ai/aprova-plus./commit/3544e048c0edfb5a0a1e5e3fe6a7539442901651) | Vincula tentativas a sessões de estudo |
+| `20261219190000_add_exam_id_to_mock_exams.sql` | `feature/painel-inicial-etapa-1` | [`62d05794d67ba0004653456c6f17036c4f169b16`](https://github.com/luisfelipe123lf71-ai/aprova-plus./commit/62d05794d67ba0004653456c6f17036c4f169b16) | O nome é enganoso: o arquivo contém a RPC `admin_save_mock_exam` |
+| `20261220201156_create_student_study_session_notes.sql` | `feature/anotacoes-desempenho-atividade` | [`0e5335d78666f059e56ea3296a2117ccb4f70d51`](https://github.com/luisfelipe123lf71-ai/aprova-plus./commit/0e5335d78666f059e56ea3296a2117ccb4f70d51) | Cria `study_session_notes`; a PR #14 relacionada foi encontrada aberta/não integrada na consulta histórica |
+| `20261220225546_add_study_session_activity_heartbeat.sql` | `feature/questoes-no-contexto` | [`89d5e4e1061601397e20d13f2cf5dcf22fcedd99`](https://github.com/luisfelipe123lf71-ai/aprova-plus./commit/89d5e4e1061601397e20d13f2cf5dcf22fcedd99) | Heartbeat/atividade da sessão |
 
 A localização em branch não prova, por si só, que o arquivo foi integrado à branch principal ou que seu conteúdo corresponde exatamente ao estado remoto atual. Preserve a origem e revise cada SQL antes de qualquer reaplicação.
 
