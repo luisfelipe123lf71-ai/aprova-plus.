@@ -13,6 +13,11 @@ export default function RedefinirSenhaPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
+  const passwordHasUppercase = /[A-Z]/.test(password);
+  const passwordHasLowercase = /[a-z]/.test(password);
+  const passwordHasNumber = /[0-9]/.test(password);
+  const passwordHasSymbol = Array.from("!@#$%^&*()_+-=[]{};':\"\\|<>?,./`~").some((symbol) => password.includes(symbol));
+  const passwordIsStrong = Array.from(password).length >= 8 && passwordHasUppercase && passwordHasLowercase && passwordHasNumber && passwordHasSymbol;
 
   useEffect(() => {
     let active = true;
@@ -41,8 +46,14 @@ export default function RedefinirSenhaPage() {
     e.preventDefault();
     setError("");
 
-    if (password.length < 8) {
-      setError("A nova senha precisa ter pelo menos 8 caracteres.");
+    const hasRequiredPasswordCharacters =
+      /[A-Z]/.test(password) &&
+      /[a-z]/.test(password) &&
+      /[0-9]/.test(password) &&
+      Array.from("!@#$%^&*()_+-=[]{};':\"\\|<>?,./`~").some((symbol) => password.includes(symbol));
+
+    if (Array.from(password).length < 8 || !hasRequiredPasswordCharacters) {
+      setError("Use pelo menos 8 caracteres, incluindo letra maiúscula, minúscula, número e símbolo.");
       return;
     }
 
@@ -106,10 +117,23 @@ export default function RedefinirSenhaPage() {
                   minLength={8}
                   autoComplete="new-password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Mínimo de 8 caracteres"
+                  onChange={(e) => { setPassword(e.target.value); setError(""); }}
+                  placeholder="8 caracteres, com maiúscula, número e símbolo"
                   className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-blue-800"
                 />
+                <p aria-live="polite" className={`mt-2 text-xs ${password.length === 0 ? "text-slate-500" : passwordIsStrong ? "text-green-700" : "text-red-700"}`}>
+                  {password.length === 0
+                    ? "A senha deve ter 8 caracteres, maiúscula, minúscula, número e símbolo."
+                    : passwordIsStrong
+                      ? "Senha forte: todos os requisitos foram atendidos."
+                      : `Senha fraca. Inclua: ${[
+                          Array.from(password).length >= 8 ? "" : "8 caracteres",
+                          passwordHasUppercase ? "" : "letra maiúscula",
+                          passwordHasLowercase ? "" : "letra minúscula",
+                          passwordHasNumber ? "" : "número",
+                          passwordHasSymbol ? "" : "símbolo",
+                        ].filter(Boolean).join(", ")}.`}
+                </p>
               </div>
               <div>
                 <label className="mb-2 block text-sm font-semibold text-slate-700">Confirmar nova senha</label>
