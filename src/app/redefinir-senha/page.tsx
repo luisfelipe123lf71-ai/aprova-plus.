@@ -41,8 +41,14 @@ export default function RedefinirSenhaPage() {
     e.preventDefault();
     setError("");
 
-    if (password.length < 8) {
-      setError("A nova senha precisa ter pelo menos 8 caracteres.");
+    const hasRequiredPasswordCharacters =
+      /[A-Z]/.test(password) &&
+      /[a-z]/.test(password) &&
+      /[0-9]/.test(password) &&
+      Array.from("!@#$%^&*()_+-=[]{};':\"\\|<>?,./`~").some((symbol) => password.includes(symbol));
+
+    if (password.length < 8 || !hasRequiredPasswordCharacters) {
+      setError("Use pelo menos 8 caracteres, incluindo letra maiúscula, minúscula, número e símbolo.");
       return;
     }
 
@@ -107,7 +113,7 @@ export default function RedefinirSenhaPage() {
                   autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Mínimo de 8 caracteres"
+                  placeholder="8 caracteres, com maiúscula, número e símbolo"
                   className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-blue-800"
                 />
               </div>
