@@ -73,10 +73,10 @@ export async function submitPastExamAttempt(
   answers: PastExamAnswer[],
 ): Promise<PastExamSubmissionResult> {
   if (!uuidPattern.test(pastExamId) || !uuidPattern.test(attemptGroupId) ||
-      !Array.isArray(answers) || answers.length > 300 ||
+      !Array.isArray(answers) || answers.length === 0 || answers.length > 300 ||
       answers.some((answer) => !uuidPattern.test(answer.questionId) || !uuidPattern.test(answer.selectedAlternativeId)) ||
       new Set(answers.map((answer) => answer.questionId)).size !== answers.length) {
-    return { ok: false, message: "Não foi possível enviar a prova. Atualize a página e tente novamente." };
+    return { ok: false, message: "Responda pelo menos uma questão e envie no máximo 300 respostas." };
   }
 
   const supabase = await createClient();

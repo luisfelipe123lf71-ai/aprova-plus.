@@ -54,7 +54,7 @@ async function PastExamQuestionsContent({
       .select("id,statement,subject_id,is_published")
       .eq("exam_id", exam.exam_id)
       .order("created_at", { ascending: false })
-      .limit(500),
+      .limit(300),
     supabase.from("past_exam_questions")
       .select("question_id,question_number,display_order")
       .eq("past_exam_id", id)
@@ -90,7 +90,7 @@ async function PastExamQuestionsContent({
           <p className="font-bold uppercase tracking-widest text-amber-600">Administração</p>
           <h1 className="mt-2 text-2xl font-extrabold text-blue-950 sm:text-3xl">{exam.title}</h1>
           <p className="mt-2 text-sm text-slate-600">{examRow?.title ?? "Concurso"} · {exam.year} · {exam.is_published ? "Prova publicada" : "Rascunho"}</p>
-          <p className="mt-3 max-w-3xl text-slate-600">Vincule as questões já cadastradas no banco. Somente questões publicadas e do mesmo concurso poderão ser disponibilizadas ao aluno. As questões novas entram ao final da sequência.</p>
+          <p className="mt-3 max-w-3xl text-slate-600">Vincule até 300 questões já cadastradas no banco. Somente questões publicadas e do mesmo concurso poderão ser disponibilizadas ao aluno. As questões já vinculadas mantêm sua numeração; novas questões entram ao final da sequência.</p>
         </div>
 
         {query.resultado && messages[query.resultado] && (
@@ -133,7 +133,7 @@ async function PastExamQuestionsContent({
                   );
                 })}
               </div>
-              <p className="text-xs leading-5 text-slate-500">A numeração é automática: questões já vinculadas mantêm seus números; novas questões são acrescentadas ao final. Para alterar o enunciado, alternativas ou gabarito, use o Banco de questões.</p>
+              <p className="text-xs leading-5 text-slate-500">Limite: 300 questões por prova. Questões já vinculadas mantêm seus números; novas questões são acrescentadas ao final. Para alterar enunciado, alternativas ou gabarito, use o Banco de questões.</p>
               <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <Link href="/admin/questoes" className="text-sm font-semibold text-blue-800 underline">Abrir Banco de questões</Link>
                 <button type="submit" disabled={Boolean(loadError)} className="min-h-11 rounded-xl bg-blue-950 px-5 py-3 text-sm font-bold text-white hover:bg-blue-900 disabled:cursor-not-allowed disabled:opacity-50">Salvar questões da prova</button>
