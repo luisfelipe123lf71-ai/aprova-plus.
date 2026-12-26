@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { AuthCaptcha } from "@/components/auth-captcha";
 
 export default function CadastroPage() {
   const supabase = createClient();
@@ -10,6 +11,8 @@ export default function CadastroPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -18,6 +21,7 @@ export default function CadastroPage() {
   const passwordHasNumber = /[0-9]/.test(password);
   const passwordHasSymbol = Array.from("!@#$%^&*()_+-=[]{};':\"\\|<>?,./`~").some((symbol) => password.includes(symbol));
   const passwordIsStrong = Array.from(password).length >= 8 && passwordHasUppercase && passwordHasLowercase && passwordHasNumber && passwordHasSymbol;
+  const handleCaptchaVerify = useCallback((token: string) => setCaptchaToken(token), []);
 
   async function handleSignup(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -40,6 +44,11 @@ export default function CadastroPage() {
       return;
     }
 
+    if (!captchaToken) {
+      setError("Confirme a verificação de segurança antes de criar sua conta.");
+      return;
+    }
+
     setLoading(true);
 
     const { data, error: signupError } = await supabase.auth.signUp({
@@ -48,11 +57,19 @@ export default function CadastroPage() {
       options: {
         data: { full_name: name.trim() },
         emailRedirectTo: `${window.location.origin}/login`,
+        captchaToken,
       },
     });
 
+    setCaptchaToken("");
+    setCaptchaReset((value) => value + 1);
+
     if (signupError) {
-      setError("Não foi possível concluir o cadastro. Confira os dados e tente novamente.");
+      setError(
+        signupError.message.toLowerCase().includes("captcha")
+          ? "A verificação de segurança falhou. Confirme o CAPTCHA e tente novamente."
+          : "Não foi possível concluir o cadastro. Confira os dados e tente novamente."
+      );
       setLoading(false);
       return;
     }
@@ -138,12 +155,13 @@ export default function CadastroPage() {
             />
           </div>
 
+          <AuthCaptcha key={captchaReset} onVerify={handleCaptchaVerify} />
           {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           {message && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">{message}</p>}
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !captchaToken}
             className="w-full rounded-xl bg-blue-950 px-4 py-3 font-bold text-white transition hover:bg-blue-900 disabled:opacity-60"
           >
             {loading ? "Criando conta..." : "Criar minha conta"}
