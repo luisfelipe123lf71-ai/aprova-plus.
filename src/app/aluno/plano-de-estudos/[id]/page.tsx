@@ -8,6 +8,7 @@ import SubjectTopicFields from "./subject-topic-fields";
 import SessionContentManager from "./session-content-manager";
 import QuestionPractice, { type PracticeQuestion } from "../../questoes/question-practice";
 import OpenSessionFromHash from "./open-session-from-hash";
+import { LocalDateTimeInput, LocalDateTimeText } from "./local-date-time";
 import {
   deleteStudySession,
   saveStudyPlan,
@@ -15,17 +16,6 @@ import {
 } from "./actions";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function localDateTime(value: string | null) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "America/Manaus",
-    year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).format(date).replace(" ", "T");
-}
 
 function dateValue(value: string | null) {
   return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : "";
@@ -243,7 +233,7 @@ async function PlanoEstudosContent({
             </label>
             <SubjectTopicFields subjects={subjects ?? []} topics={topics ?? []} initialSubjectId={isReinforcement && (subjects ?? []).some((subject) => subject.id === query.subject_id) ? query.subject_id : ""} />
             <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Data e horário
-              <input type="datetime-local" name="planned_for" required className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
+              <LocalDateTimeInput required />
             </label>
             <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Observações
               <textarea name="notes" rows={2} maxLength={2000} defaultValue={suggestedNotes} className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" placeholder="O que pretende estudar nesta sessão?" />
@@ -270,7 +260,7 @@ async function PlanoEstudosContent({
                     <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3">
                       <span>
                         <span className="block font-bold text-blue-950">{subject?.name ?? "Estudo livre"}{topic?.name ? ` · ${topic.name}` : ""}</span>
-                        <span className="mt-1 block text-sm text-slate-600">{session.planned_for ? new Date(session.planned_for).toLocaleString("pt-BR", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Manaus" }) : "Sem data definida"}</span>
+                        <span className="mt-1 block text-sm text-slate-600"><LocalDateTimeText value={session.planned_for} /></span>
                         <span className="mt-1 inline-block rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">{({ pending: "Pendente", in_progress: "Em andamento", completed: "Concluída", cancelled: "Cancelada" } as Record<string, string>)[session.status ?? (completed ? "completed" : session.started_at ? "in_progress" : "pending")]}</span>
                         {session.activity_type && <span className="ml-2 mt-1 inline-block rounded-full bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-800">{({ general: "Estudo geral", reading: "Leitura", questions: "Questões", mock_exam: "Simulado", past_exam: "Prova anterior", mixed: "Mista" } as Record<string, string>)[session.activity_type] ?? "Estudo geral"}</span>}
                       </span>
@@ -299,7 +289,7 @@ async function PlanoEstudosContent({
                         initialTopicId={session.topic_id}
                       />
                       <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Data e horário
-                        <input type="datetime-local" name="planned_for" required defaultValue={localDateTime(session.planned_for)} className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
+                        <LocalDateTimeInput value={session.planned_for} required />
                       </label>
                       <label className="text-sm font-semibold text-slate-700 sm:col-span-2">Observações
                         <textarea name="notes" rows={2} maxLength={2000} defaultValue={session.notes ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 p-3 font-normal" />
