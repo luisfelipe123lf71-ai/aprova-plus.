@@ -69,7 +69,7 @@ export async function saveStudySession(formData: FormData) {
   const plannedFor = String(formData.get("planned_for") ?? "").trim();
   const timezoneOffsetRaw = String(formData.get("timezone_offset") ?? "").trim();
   const timezoneOffset = Number(timezoneOffsetRaw);
-  const hasValidTimezoneOffset = /^-?\\d+$/.test(timezoneOffsetRaw) && Number.isInteger(timezoneOffset) && Math.abs(timezoneOffset) <= 840;
+  const hasValidTimezoneOffset = /^-?\d+$/.test(timezoneOffsetRaw) && Number.isInteger(timezoneOffset) && Math.abs(timezoneOffset) <= 840;
   const offsetSign = timezoneOffset <= 0 ? "+" : "-";
   const absoluteOffset = Math.abs(timezoneOffset);
   const timezoneSuffix = hasValidTimezoneOffset
