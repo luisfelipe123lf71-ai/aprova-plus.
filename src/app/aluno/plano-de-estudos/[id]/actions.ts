@@ -67,6 +67,14 @@ export async function saveStudySession(formData: FormData) {
   const subjectId = String(formData.get("subject_id") ?? "").trim();
   const topicId = String(formData.get("topic_id") ?? "").trim();
   const plannedFor = String(formData.get("planned_for") ?? "").trim();
+  const timezoneOffsetRaw = String(formData.get("timezone_offset") ?? "").trim();
+  const timezoneOffset = Number(timezoneOffsetRaw);
+  const hasValidTimezoneOffset = /^-?\\d+$/.test(timezoneOffsetRaw) && Number.isInteger(timezoneOffset) && Math.abs(timezoneOffset) <= 840;
+  const offsetSign = timezoneOffset <= 0 ? "+" : "-";
+  const absoluteOffset = Math.abs(timezoneOffset);
+  const timezoneSuffix = hasValidTimezoneOffset
+    ? `${offsetSign}${String(Math.floor(absoluteOffset / 60)).padStart(2, "0")}:${String(absoluteOffset % 60).padStart(2, "0")}`
+    : "";
   const notes = String(formData.get("notes") ?? "").trim();
   const activityType = String(formData.get("activity_type") ?? "general");
   const status = String(formData.get("status") ?? "pending");
@@ -74,7 +82,7 @@ export async function saveStudySession(formData: FormData) {
 
   if (!uuidPattern.test(planId) || (sessionId && !uuidPattern.test(sessionId)) ||
       (subjectId && !uuidPattern.test(subjectId)) || (topicId && !uuidPattern.test(topicId)) ||
-      !dateTimePattern.test(plannedFor) || Number.isNaN(Date.parse(`${plannedFor}:00-04:00`)) ||
+      !dateTimePattern.test(plannedFor) || !hasValidTimezoneOffset || Number.isNaN(Date.parse(`${plannedFor}:00${timezoneSuffix}`)) ||
       notes.length > 2000 ||
       !["general", "reading", "questions", "mock_exam", "past_exam", "mixed"].includes(activityType) ||
       !["pending", "in_progress", "completed", "cancelled"].includes(status) ||
@@ -100,7 +108,7 @@ export async function saveStudySession(formData: FormData) {
     question_count: questionCountRaw ? Number(questionCountRaw) : null,
     subject_id: subjectId || null,
     topic_id: topicId || null,
-    planned_for: new Date(`${plannedFor}:00-04:00`).toISOString(),
+    planned_for: new Date(`${plannedFor}:00${timezoneSuffix}`).toISOString(),
     notes: notes || null,
   };
 
