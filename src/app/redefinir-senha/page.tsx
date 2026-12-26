@@ -16,7 +16,7 @@ export default function RedefinirSenhaPage() {
   const passwordHasUppercase = /[A-Z]/.test(password);
   const passwordHasLowercase = /[a-z]/.test(password);
   const passwordHasNumber = /[0-9]/.test(password);
-  const passwordHasSymbol = Array.from("!@#$%^&*()_+-=[]{};':\"\\|<>?,./\`~").some((symbol) => password.includes(symbol));
+  const passwordHasSymbol = Array.from("!@#$%^&*()_+-=[]{};':\"\\|<>?,./`~").some((symbol) => password.includes(symbol));
   const passwordIsStrong = Array.from(password).length >= 8 && passwordHasUppercase && passwordHasLowercase && passwordHasNumber && passwordHasSymbol;
 
   useEffect(() => {
@@ -50,7 +50,7 @@ export default function RedefinirSenhaPage() {
       /[A-Z]/.test(password) &&
       /[a-z]/.test(password) &&
       /[0-9]/.test(password) &&
-      Array.from("!@#$%^&*()_+-=[]{};':\"\\|<>?,./\`~").some((symbol) => password.includes(symbol));
+      Array.from("!@#$%^&*()_+-=[]{};':\"\\|<>?,./`~").some((symbol) => password.includes(symbol));
 
     if (Array.from(password).length < 8 || !hasRequiredPasswordCharacters) {
       setError("Use pelo menos 8 caracteres, incluindo letra maiúscula, minúscula, número e símbolo.");
@@ -121,18 +121,18 @@ export default function RedefinirSenhaPage() {
                   placeholder="8 caracteres, com maiúscula, número e símbolo"
                   className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-blue-800"
                 />
-                <p aria-live="polite" className={\`mt-2 text-xs \${password.length === 0 ? "text-slate-500" : passwordIsStrong ? "text-green-700" : "text-red-700"}\`}>
+                <p aria-live="polite" className={`mt-2 text-xs \${password.length === 0 ? "text-slate-500" : passwordIsStrong ? "text-green-700" : "text-red-700"}`}>
                   {password.length === 0
                     ? "A senha deve ter 8 caracteres, maiúscula, minúscula, número e símbolo."
                     : passwordIsStrong
                       ? "Senha forte: todos os requisitos foram atendidos."
-                      : \`Senha fraca. Inclua: \${[
+                      : `Senha fraca. Inclua: \${[
                           Array.from(password).length >= 8 ? "" : "8 caracteres",
                           passwordHasUppercase ? "" : "letra maiúscula",
                           passwordHasLowercase ? "" : "letra minúscula",
                           passwordHasNumber ? "" : "número",
                           passwordHasSymbol ? "" : "símbolo",
-                        ].filter(Boolean).join(", ")}.\`}
+                        ].filter(Boolean).join(", ")}.`}
                 </p>
               </div>
               <div>
