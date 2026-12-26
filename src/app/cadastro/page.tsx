@@ -119,7 +119,7 @@ export default function CadastroPage() {
               placeholder="8 caracteres, com maiúscula, número e símbolo"
               className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-blue-800"
             />
-            <p aria-live="polite" className={`mt-2 text-xs \${password.length === 0 ? "text-slate-500" : passwordIsStrong ? "text-green-700" : "text-red-700"}`}>
+            <p aria-live="polite" className={`mt-2 text-xs ${password.length === 0 ? "text-slate-500" : passwordIsStrong ? "text-green-700" : "text-red-700"}`}>
               {password.length === 0 ? "A senha deve ter 8 caracteres, maiúscula, minúscula, número e símbolo." : passwordIsStrong ? "Senha forte: todos os requisitos foram atendidos." : "Senha fraca. Inclua 8 caracteres, maiúscula, minúscula, número e símbolo."}
             </p>
           </div>
