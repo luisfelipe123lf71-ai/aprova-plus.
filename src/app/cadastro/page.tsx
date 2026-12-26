@@ -9,7 +9,15 @@ export default function CadastroPage(){
  const handleCaptchaVerify=useCallback((token:string)=>setCaptchaToken(token),[]);
  async function handleSignup(e:React.FormEvent<HTMLFormElement>){
   e.preventDefault();setError("");setMessage("");
-  if(password.length<8){setError("A senha precisa ter pelo menos 8 caracteres.");return;}
+  const hasRequiredPasswordCharacters =
+   /[A-Z]/.test(password) &&
+   /[a-z]/.test(password) &&
+   /[0-9]/.test(password) &&
+   Array.from("!@#$%^&*()_+-=[]{};':\"\\|<>?,./`~").some((symbol) => password.includes(symbol));
+  if(password.length<8 || !hasRequiredPasswordCharacters){
+   setError("Use pelo menos 8 caracteres, incluindo letra maiúscula, minúscula, número e símbolo.");
+   return;
+  }
   if(password!==confirmPassword){setError("As senhas não coincidem.");return;}
   if(!captchaToken){setError("Confirme a verificação de segurança antes de criar sua conta.");return;}
   setLoading(true);
@@ -24,7 +32,7 @@ export default function CadastroPage(){
  <form onSubmit={handleSignup} className="mt-8 space-y-5">
  <div><label className="mb-2 block text-sm font-semibold text-slate-700">Nome completo</label><input type="text" required autoComplete="name" maxLength={100} value={name} onChange={e=>setName(e.target.value)} placeholder="Seu nome" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-blue-800"/></div>
  <div><label className="mb-2 block text-sm font-semibold text-slate-700">E-mail</label><input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="seu@email.com" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-blue-800"/></div>
- <div><label className="mb-2 block text-sm font-semibold text-slate-700">Senha</label><input type="password" required minLength={8} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Mínimo de 8 caracteres" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-blue-800"/></div>
+ <div><label className="mb-2 block text-sm font-semibold text-slate-700">Senha</label><input type="password" required minLength={8} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 caracteres, com maiúscula, número e símbolo" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-blue-800"/></div>
  <div><label className="mb-2 block text-sm font-semibold text-slate-700">Confirmar senha</label><input type="password" required minLength={8} autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Digite a senha novamente" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-blue-800"/></div>
  <AuthCaptcha key={captchaReset} onVerify={handleCaptchaVerify}/>{error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}{message&&<p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">{message}</p>}
  <button type="submit" disabled={loading||!captchaToken} className="w-full rounded-xl bg-blue-950 px-4 py-3 font-bold text-white transition hover:bg-blue-900 disabled:opacity-60">{loading?"Criando conta...":"Criar minha conta"}</button></form>
