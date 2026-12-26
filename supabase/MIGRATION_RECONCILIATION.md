@@ -17,7 +17,7 @@ O histórico remoto do Supabase e o diretório versionado `supabase/migrations` 
 | Produção | `zytyuvpiagzzgxfnlnox` | Consultas somente leitura nesta auditoria |
 | Testes | `dbtrxynrmibpwzvvtcvl` | Ambiente usado para homologar migrations e validar schema |
 
-O histórico remoto consultado no ambiente de testes contém 24 registros até a migration `20261224193855`. O histórico de produção consultado contém 16 migrations. Esses números são snapshots da consulta realizada, não uma afirmação de que os bancos nunca mais mudaram.
+O histórico remoto consultado no ambiente de testes contém 24 registros até a migration `20261224193855`. O histórico de produção consultado contém 16 migrations. Esses números são snapshots da consulta realizada em 24/12/2026; não representam contagens garantidas para consultas posteriores.
 
 ## 3. Migrations históricas localizadas em branches
 
@@ -75,9 +75,9 @@ PR: https://github.com/luisfelipe123lf71-ai/aprova-plus./pull/28
 - Foram encontradas 47 policies RLS em cada ambiente; as policies comparadas eram idênticas.
 - Foram comparadas 105 constraints em cada ambiente, com uma diferença textual na constraint `past_exams_pdf_storage_path_check`, considerada semanticamente equivalente na análise.
 - As tabelas principais de perfis, materiais, provas anteriores, tentativas, sessões de estudo, notas, vínculos de materiais/questões e simulados estavam com RLS habilitado.
-- `private.question_answer_keys` estava com RLS habilitado e sem policies, desenho intencional observado para proteger o gabarito por funções controladas.
+- `private.question_answer_keys` estava com RLS habilitado e sem policies. Isso bloqueia o acesso direto sujeito a RLS, mas a ausência de policies, isoladamente, não comprova a intenção arquitetural nem a segurança das rotas indiretas. O acesso por funções controladas deve ser confirmado pela revisão de seus corpos, privilégios e guards.
 - O bucket `aprova-materiais` existia em produção como privado, com limite de 50 MB e tipos MIME PDF e vídeo permitidos.
-- As permissões extras `REFERENCES`, `TRIGGER`, `TRUNCATE` e `MAINTAIN` de `authenticated` em `study_session_notes` foram removidas em produção e a remoção foi confirmada.
+- Em uma etapa anterior e separada desta auditoria documental, as permissões extras `REFERENCES`, `TRIGGER`, `TRUNCATE` e `MAINTAIN` de `authenticated` em `study_session_notes` foram removidas em produção; a consulta posterior confirmou a remoção. Portanto, a afirmação de que nenhuma alteração foi feita em produção refere-se especificamente à etapa desta auditoria documental, não a todo o histórico de trabalho.
 
 ### Funções e RPCs
 
@@ -91,7 +91,7 @@ A RPC `admin_save_mock_exam` foi testada no banco de testes com claims simulados
 
 As migrations `20261224130000_revoke_public_default_privileges.sql` e `20261224140000_revoke_global_default_function_execute.sql` foram homologadas no banco de testes. A verificação prática de objetos temporários confirmou que novos objetos criados pelo role `postgres` no schema `public` não recebem privilégios de tabela/sequência para `anon` ou `authenticated`, nem EXECUTE de função para `PUBLIC`, `anon` ou `authenticated`. Os privilégios necessários de `service_role` foram mantidos.
 
-As migrations pertencem à PR #27. No snapshot inicial desta auditoria, a PR estava em draft. Na revisão atual do documento, a PR #27 aparece aberta, não integrada e fora do estado draft; o GitHub reporta `mergeable=false`. Os defaults do role interno `supabase_admin` não foram alterados.
+As migrations pertencem à PR #27. O estado da PR é volátil e deve ser consultado diretamente antes de qualquer decisão: no snapshot registrado em 24/12/2026, ela estava aberta e em draft; em uma consulta posterior desta revisão, continuava aberta, estava fora de draft e o GitHub reportava `mergeable=true`. Isso não equivale a aprovação técnica nem a autorização para merge. Os defaults do role interno `supabase_admin` não foram alterados.
 
 PR: https://github.com/luisfelipe123lf71-ai/aprova-plus./pull/27
 
@@ -115,4 +115,4 @@ PR: https://github.com/luisfelipe123lf71-ai/aprova-plus./pull/27
 
 ## 9. Limites desta auditoria
 
-Este documento registra evidências e resultados das consultas disponíveis na auditoria. Não certifica equivalência integral de todos os dados, triggers, extensões, configurações Auth, secrets, configurações de Storage ou comportamento end-to-end. Nenhuma migration foi aplicada em produção nesta etapa, e nenhuma alteração foi feita na branch `main`.
+Este documento registra evidências e resultados das consultas disponíveis na auditoria, com snapshots datados. Não certifica equivalência integral de todos os dados, triggers, extensões, configurações Auth, secrets, configurações de Storage ou comportamento end-to-end. Nenhuma migration foi aplicada em produção como parte desta etapa documental, e nenhuma alteração foi feita na branch `main`.
