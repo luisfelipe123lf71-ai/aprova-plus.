@@ -7,10 +7,12 @@ export default function ActivityNotes({
   sessionId,
   initialContent,
   disabled = false,
+  loadError = false,
 }: {
   sessionId: string;
   initialContent: string;
   disabled?: boolean;
+  loadError?: boolean;
 }) {
   const [savedContent, setSavedContent] = useState(initialContent);
   const [content, setContent] = useState(initialContent);
@@ -65,7 +67,11 @@ export default function ActivityNotes({
         {editing && <span className="text-xs text-slate-500">{content.length}/10.000</span>}
       </div>
 
-      {editing ? (
+      {loadError ? (
+        <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          Não foi possível carregar sua anotação. A edição está temporariamente bloqueada para evitar substituir um conteúdo que não foi recuperado. Atualize a página para tentar novamente.
+        </p>
+      ) : editing ? (
         <>
           <label htmlFor="activity-personal-notes" className="sr-only">
             Anotações pessoais da atividade
