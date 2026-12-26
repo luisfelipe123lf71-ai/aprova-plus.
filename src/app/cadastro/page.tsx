@@ -10,7 +10,7 @@ export default function CadastroPage(){
  const passwordHasLowercase=/[a-z]/.test(password);
  const passwordHasNumber=/[0-9]/.test(password);
  const passwordHasSymbol=Array.from("!@#$%^&*()_+-=[]{};':\"\\|<>?,./`~").some((symbol)=>password.includes(symbol));
- const passwordIsStrong=password.length>=8&&passwordHasUppercase&&passwordHasLowercase&&passwordHasNumber&&passwordHasSymbol;
+ const passwordIsStrong=Array.from(password).length>=8&&passwordHasUppercase&&passwordHasLowercase&&passwordHasNumber&&passwordHasSymbol;
  const handleCaptchaVerify=useCallback((token:string)=>setCaptchaToken(token),[]);
  async function handleSignup(e:React.FormEvent<HTMLFormElement>){
   e.preventDefault();setError("");setMessage("");
@@ -19,7 +19,7 @@ export default function CadastroPage(){
    /[a-z]/.test(password) &&
    /[0-9]/.test(password) &&
    Array.from("!@#$%^&*()_+-=[]{};':\"\\|<>?,./`~").some((symbol) => password.includes(symbol));
-  if(password.length<8 || !hasRequiredPasswordCharacters){
+  if(Array.from(password).length<8 || !hasRequiredPasswordCharacters){
    setError("Use pelo menos 8 caracteres, incluindo letra maiúscula, minúscula, número e símbolo.");
    return;
   }
@@ -41,6 +41,6 @@ export default function CadastroPage(){
  <p aria-live="polite" className={`mt-2 text-xs ${password.length===0?"text-slate-500":passwordIsStrong?"text-green-700":"text-red-700"}`}>{password.length===0?"A senha deve ter 8 caracteres, maiúscula, minúscula, número e símbolo.":passwordIsStrong?"Senha forte: todos os requisitos foram atendidos.":"Senha fraca. Inclua 8 caracteres, maiúscula, minúscula, número e símbolo."}</p></div>
  <div><label className="mb-2 block text-sm font-semibold text-slate-700">Confirmar senha</label><input type="password" required minLength={8} autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Digite a senha novamente" className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-blue-800"/></div>
  <AuthCaptcha key={captchaReset} onVerify={handleCaptchaVerify}/>{error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}{message&&<p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">{message}</p>}
- <button type="submit" disabled={loading} className="w-full rounded-xl bg-blue-950 px-4 py-3 font-bold text-white transition hover:bg-blue-900 disabled:opacity-60">{loading?"Criando conta...":"Criar minha conta"}</button></form>
+ <button type="submit" disabled={loading || !captchaToken} className="w-full rounded-xl bg-blue-950 px-4 py-3 font-bold text-white transition hover:bg-blue-900 disabled:opacity-60">{loading?"Criando conta...":"Criar minha conta"}</button></form>
  <p className="mt-6 text-center text-sm text-slate-600">Já tem uma conta? <Link href="/login" className="font-bold text-blue-800 hover:underline">Entrar</Link></p></div></main>;
 }
