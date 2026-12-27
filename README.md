@@ -129,7 +129,7 @@ const statusLabels: Record<string, string> = {
 
 ## Direitos autorais e licença
 
-**© 2026 Aprova+ — Todos os direitos reservados.**
+**© 2026 Luis Felipe Araujo Matos — Aprova+. Todos os direitos reservados.**
 
 Este repositório é público para consulta do código-fonte, mas o projeto é
 proprietário. A disponibilização pública não concede autorização para copiar,
