@@ -124,3 +124,22 @@ const statusLabels: Record<string, string> = {
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       </main>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         );
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       
+
+---
+
+## Direitos autorais e licença
+
+**© 2026 Luis Felipe Araujo Matos — Aprova+. Todos os direitos reservados.**
+
+Este repositório é público para consulta do código-fonte, mas o projeto é
+proprietário. A disponibilização pública não concede autorização para copiar,
+modificar, redistribuir, sublicenciar ou explorar comercialmente o código ou
+os materiais originais do Aprova+ sem autorização prévia e por escrito do
+titular dos direitos.
+
+Consulte o arquivo [LICENSE](./LICENSE) para conhecer os termos da política
+de uso. Dependências e materiais de terceiros continuam sujeitos às
+respectivas licenças.
+
+A marca Aprova+, seus logotipos, identidade visual e demais sinais distintivos
+não são licenciados por este repositório.
