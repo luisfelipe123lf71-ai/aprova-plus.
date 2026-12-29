@@ -105,16 +105,30 @@ async function ExecutarAtividadeContent({
   let questions: Array<{ id: string; statement: string; difficulty: "easy" | "medium" | "hard" | null; subject_id: string | null; source_label: string | null }> = [];
   let alternatives: Array<{ id: string; question_id: string; label: string; content: string; sort_order: number }> = [];
   let questionLoadError: { message: string } | null = null;
-  if (questionIds.length) {
-    const [questionResult, alternativeResult] = await Promise.all([
-      supabase.from("questions").select("id,statement,difficulty,subject_id,source_label")
-        .in("id", questionIds).eq("is_published", true),
-      supabase.from("alternatives").select("id,question_id,label,content,sort_order")
-        .in("question_id", questionIds).order("sort_order"),
-    ]);
+  if (questionIds.length || activeSession.topic_id) {
+    let questionQuery = supabase.from("questions")
+      .select("id,statement,difficulty,subject_id,source_label")
+      .eq("is_published", true);
+    if (questionIds.length && activeSession.topic_id) {
+      questionQuery = questionQuery.or("id.in.(" + questionIds.join(",") + "),topic_id.eq." + activeSession.topic_id);
+    } else if (questionIds.length) {
+      questionQuery = questionQuery.in("id", questionIds);
+    } else if (activeSession.topic_id) {
+      questionQuery = questionQuery.eq("topic_id", activeSession.topic_id);
+    }
+    const [questionResult] = await Promise.all([questionQuery]);
     questions = questionResult.data ?? [];
-    alternatives = alternativeResult.data ?? [];
-    questionLoadError = questionResult.error || alternativeResult.error;
+    const resolvedIds = [...new Set(questions.map((question) => question.id))];
+    if (resolvedIds.length) {
+      const alternativeResult = await supabase.from("alternatives")
+        .select("id,question_id,label,content,sort_order")
+        .in("question_id", resolvedIds).order("sort_order");
+      alternatives = alternativeResult.data ?? [];
+      questionLoadError = questionResult.error || alternativeResult.error;
+      if (alternativeResult.error) questionLoadError = alternativeResult.error;
+    } else {
+      questionLoadError = questionResult.error;
+    }
   }
 
   const subjectIds = [...new Set(questions.map((question) => question.subject_id).filter((value): value is string => Boolean(value)))];
@@ -208,10 +222,10 @@ async function ExecutarAtividadeContent({
 
       {["general", "questions", "past_exam", "mixed"].includes(activeSession.activity_type ?? "general") && (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-          <h2 className="text-xl font-extrabold text-blue-950">Questões desta atividade</h2>
-          <p className="mt-1 text-sm text-slate-600">Responda às questões abaixo. O sistema registra suas respostas nesta atividade.</p>
+          <h2 className="text-xl font-extrabold text-blue-950">{topic?.name ? "Questões de fixação do assunto" : "Questões desta atividade"}</h2>
+          <p className="mt-1 text-sm text-slate-600">{topic?.name ? "Teste seu entendimento sobre este tópico com questões publicadas vinculadas ao assunto, além das questões selecionadas para a atividade." : "Responda às questões abaixo. O sistema registra suas respostas nesta atividade."}</p>
           {practiceQuestions.length ? <div className="mt-4"><QuestionPractice questions={practiceQuestions} subjects={subjects ?? []} showFilters={false} studySessionId={sessionId} /></div>
-            : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Nenhuma questão vinculada e disponível para resolução nesta atividade.</p>}
+            : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">{topic?.name ? "Ainda não há questões publicadas cadastradas para este tópico. Assim que houver questões vinculadas, elas aparecerão automaticamente aqui." : "Nenhuma questão vinculada e disponível para resolução nesta atividade."}</p>}
         </section>
       )}
 

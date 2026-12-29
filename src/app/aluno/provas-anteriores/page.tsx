@@ -12,7 +12,7 @@ type PastExamRow = {
   title: string;
   year: number;
   description: string | null;
-  pdf_storage_path: string;
+  pdf_storage_path: string | null;
 };
 
 type NameRow = { id: string; title?: string; name?: string };
@@ -60,6 +60,18 @@ async function AlunoProvasAnterioresContent() {
   const positionNames = new Map(((positionsResult.data ?? []) as NameRow[]).map((position) => [position.id, position.title ?? "Cargo não informado"]));
 
   const signedRows = await Promise.all(rows.map(async (row) => {
+    if (!row.pdf_storage_path) {
+      return {
+        id: row.id,
+        title: row.title,
+        year: row.year,
+        description: row.description,
+        examName: examNames.get(row.exam_id) ?? "Concurso não identificado",
+        positionName: row.position_id ? positionNames.get(row.position_id) ?? "Cargo não informado" : "Todos os cargos",
+        pdfUrl: null,
+      } satisfies StudentPastExam;
+    }
+
     const { data: signed, error: signedError } = await supabase.storage
       .from(BUCKET)
       .createSignedUrl(row.pdf_storage_path, 60 * 60);
@@ -93,7 +105,7 @@ async function AlunoProvasAnterioresContent() {
         <p className="font-bold uppercase tracking-widest text-amber-600">Área do aluno</p>
         <h1 className="mt-2 text-3xl font-extrabold text-blue-950">Provas anteriores</h1>
         <p className="mt-3 max-w-3xl text-slate-600">
-          Consulte provas já aplicadas, encontre materiais pelo concurso e abra os arquivos em PDF.
+          Consulte provas já aplicadas, encontre materiais pelo concurso, resolva questões e abra arquivos em PDF.
         </p>
 
         {loadError ? (

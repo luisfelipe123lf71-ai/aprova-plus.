@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 
 export type StudentPastExam = {
   id: string;
@@ -81,18 +82,24 @@ export default function PastExamLibrary({ exams }: { exams: StudentPastExam[] })
               <p className="mt-2 break-words text-sm font-semibold text-slate-700">{exam.examName}</p>
               <p className="mt-1 text-sm text-slate-500">{exam.positionName}</p>
               {exam.description && <p className="mt-3 whitespace-pre-line text-sm leading-6 text-slate-600">{exam.description}</p>}
-              <div className="mt-auto border-t border-slate-100 pt-4">
+              <div className="mt-auto space-y-2 border-t border-slate-100 pt-4">
+                <Link
+                  href={`/aluno/provas-anteriores/${exam.id}`}
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-blue-950 px-4 py-3 text-sm font-bold text-white transition hover:bg-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2"
+                >
+                  Fazer prova
+                </Link>
                 {exam.pdfUrl ? (
                   <a
                     href={exam.pdfUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-blue-950 px-4 py-3 text-sm font-bold text-white transition hover:bg-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2"
+                    className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-blue-950 px-4 py-3 text-sm font-bold text-blue-950 transition hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2"
                   >
                     Abrir prova em PDF <span aria-hidden="true" className="ml-2">↗</span>
                   </a>
                 ) : (
-                  <p role="status" className="text-sm text-amber-800">O arquivo está temporariamente indisponível. Tente novamente mais tarde.</p>
+                  <p className="text-center text-xs text-slate-500">Esta prova não possui PDF associado.</p>
                 )}
               </div>
             </article>

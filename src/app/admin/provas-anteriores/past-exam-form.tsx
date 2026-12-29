@@ -12,7 +12,7 @@ type SelectedPastExam = {
   title: string;
   year: number;
   description: string | null;
-  pdf_storage_path: string;
+  pdf_storage_path: string | null;
   is_published: boolean;
 };
 
@@ -72,9 +72,6 @@ export default function PastExamForm({ action, exams, positions, selected }: Pro
         return;
       }
       formData.set("uploaded_path", uploadedPath);
-    } else if (!selected?.pdf_storage_path) {
-      setStatus("Selecione o PDF da prova.");
-      return;
     }
 
     formData.delete("file");
@@ -121,10 +118,10 @@ export default function PastExamForm({ action, exams, positions, selected }: Pro
       </label>
 
       <div className="space-y-2">
-        <label className="block text-sm font-semibold text-slate-700">Arquivo PDF {selected?.pdf_storage_path ? "(opcional para manter o atual)" : "*"}
-          <input name="file" type="file" accept="application/pdf,.pdf" required={!selected?.pdf_storage_path} className="mt-1 block w-full rounded-lg border border-slate-300 p-3 text-sm" />
+        <label className="block text-sm font-semibold text-slate-700">Arquivo PDF (opcional)
+          <input name="file" type="file" accept="application/pdf,.pdf" className="mt-1 block w-full rounded-lg border border-slate-300 p-3 text-sm" />
         </label>
-        <p className="text-xs text-slate-500">Formato aceito: PDF. Tamanho máximo: 50 MB.</p>
+        <p className="text-xs text-slate-500">Formato aceito: PDF. Tamanho máximo: 50 MB. Você pode cadastrar a prova sem anexar o arquivo e adicioná-lo depois.</p>
         {selected?.pdf_storage_path && <p className="text-xs text-slate-600">Já existe um PDF associado. Se não selecionar outro, o arquivo atual será mantido.</p>}
       </div>
 

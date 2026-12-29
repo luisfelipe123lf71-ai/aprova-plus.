@@ -23,6 +23,14 @@ type Result = {
 
 const difficultyLabels = { easy: "Fácil", medium: "Média", hard: "Difícil" };
 
+function cleanQuestionText(value: string) {
+  const cleaned = value
+    .replace(/\s*[A-Za-z0-9+/]{4,}:[A-Za-z0-9+/]{16,}={0,2}\s*/g, " ")
+    .replace(/\bpcimarkpci\b[\s\S]*$/i, "")
+    .replace(/\b[A-Za-z0-9+/]{32,}={0,2}\b/g, "")
+    .trimStart();
+  return cleaned.startsWith("**)") ? cleaned.slice(3).trimStart() : cleaned;
+}
 function QuestionCard({ question, studySessionId }: { question: PracticeQuestion; studySessionId?: string }) {
   const [selectedId, setSelectedId] = useState("");
   const [result, setResult] = useState<Result | null>(null);
@@ -52,7 +60,7 @@ function QuestionCard({ question, studySessionId }: { question: PracticeQuestion
   }
 
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+    <article className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5 lg:p-6">
       <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
         {question.subjectName && (
           <span className="rounded-full bg-blue-50 px-3 py-1 text-blue-900">{question.subjectName}</span>
@@ -64,9 +72,9 @@ function QuestionCard({ question, studySessionId }: { question: PracticeQuestion
         )}
       </div>
 
-      <h2 className="mt-4 whitespace-pre-wrap text-base font-bold leading-7 text-blue-950">
-        {question.statement}
-      </h2>
+      <div className="mt-4 w-full min-w-0 max-w-full whitespace-pre-wrap break-words text-sm font-bold leading-7 text-blue-950 [overflow-wrap:anywhere] sm:text-base sm:leading-8">
+        {cleanQuestionText(question.statement)}
+      </div>
 
       <fieldset disabled={Boolean(result) || pending} className="mt-5 space-y-3">
         <legend className="sr-only">Escolha uma alternativa</legend>
@@ -84,7 +92,7 @@ function QuestionCard({ question, studySessionId }: { question: PracticeQuestion
               : "border-slate-200 bg-white text-slate-800 hover:border-blue-300";
 
           return (
-            <label key={alternative.id} className={"flex cursor-pointer gap-3 rounded-xl border p-4 transition " + style}>
+            <label key={alternative.id} className={"flex w-full min-w-0 max-w-full cursor-pointer gap-3 overflow-hidden rounded-xl border p-3 transition sm:p-4 " + style}>
               <input
                 type="radio"
                 name={"question-" + question.id}
@@ -93,9 +101,9 @@ function QuestionCard({ question, studySessionId }: { question: PracticeQuestion
                 onChange={() => setSelectedId(alternative.id)}
                 className="mt-1 h-4 w-4 shrink-0 accent-blue-950"
               />
-              <span className="min-w-0 text-sm leading-6">
+              <span className="block min-w-0 flex-1 break-words text-sm leading-7 [overflow-wrap:anywhere] sm:text-base sm:leading-7">
                 <strong className="mr-2">{alternative.label})</strong>
-                {alternative.content}
+                {cleanQuestionText(alternative.content)}
                 {result && isCorrect && <span className="ml-2 font-bold">✓ Correta</span>}
                 {result && isSelected && !isCorrect && <span className="ml-2 font-bold">Sua resposta</span>}
               </span>
@@ -153,7 +161,7 @@ export default function QuestionPractice({
       const matchesSubject = subjectId === "all" || question.subjectId === subjectId;
       const matchesSearch =
         !term ||
-        question.statement.toLocaleLowerCase("pt-BR").includes(term) ||
+        cleanQuestionText(question.statement).toLocaleLowerCase("pt-BR").includes(term) ||
         (question.subjectName ?? "").toLocaleLowerCase("pt-BR").includes(term) ||
         (question.sourceLabel ?? "").toLocaleLowerCase("pt-BR").includes(term);
       return matchesSubject && matchesSearch;
@@ -161,7 +169,7 @@ export default function QuestionPractice({
   }, [questions, subjectId, search]);
 
   return (
-    <div className="mt-8">
+    <div className="mt-8 min-w-0 w-full max-w-full">
       {showFilters && <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
         <label className="text-sm font-semibold text-slate-700">
           Disciplina
@@ -181,7 +189,7 @@ export default function QuestionPractice({
       </p>
 
       {filteredQuestions.length ? (
-        <div className="mt-4 space-y-4">
+        <div className="mt-4 min-w-0 w-full space-y-4">
           {filteredQuestions.map((question) => <QuestionCard key={question.id} question={question} studySessionId={studySessionId} />)}
         </div>
       ) : (

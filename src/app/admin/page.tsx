@@ -28,7 +28,7 @@ async function AdminContent() {
     { href: "/admin/cargos", title: "Gerenciar Cargos", description: "Cadastrar cargos e vinculá-los aos concursos." },
     { href: "/admin/disciplinas", title: "Disciplinas", description: "Cadastrar e organizar as matérias de estudo." },
     { href: "/admin/topicos", title: "Tópicos e subtópicos", description: "Estruturar os conteúdos dentro de cada disciplina." },
-    { href: "/admin/questoes", title: "Questões", description: "Gerenciar o banco de questões." },
+    { href: "/admin/questoes", title: "Questões", description: "Cadastrar, revisar e organizar questões e gabaritos." },
     { href: "/admin/materiais", title: "Materiais", description: "Organizar materiais de estudo." },
     { href: "/admin/provas-anteriores", title: "Provas anteriores", description: "Cadastrar provas anteriores em PDF." },
     { href: "/admin/simulados", title: "Simulados", description: "Criar simulados por concurso e montar provas com questões publicadas." },
