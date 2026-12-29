@@ -243,6 +243,12 @@ async function AlunoContent() {
                     <p className="mt-2 text-sm text-slate-600">
                       {examTitle ? `Concurso: ${examTitle}` : "Sem concurso associado"}
                     </p>
+                    <Link
+                      href={planId ? `/aluno/plano-de-estudos/${planId}` : "/aluno#planos"}
+                      className="mt-4 inline-flex rounded-lg bg-blue-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-900"
+                    >
+                      Gerenciar plano
+                    </Link>
                     {getStringField(exam, "status") && (
                       <p className="mt-2 text-xs font-semibold text-blue-800">
                         {getStringField(exam, "status")}
