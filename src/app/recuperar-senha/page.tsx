@@ -1,29 +1,47 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { AuthCaptcha } from "@/components/auth-captcha";
 
 export default function RecuperarSenhaPage() {
   const supabase = createClient();
   const [email, setEmail] = useState("");
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const handleCaptchaVerify = useCallback((token: string) => setCaptchaToken(token), []);
 
   async function handleRecovery(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
     setMessage("");
+    if (!captchaToken) {
+      setError("Confirme a verificação de segurança antes de continuar.");
+      return;
+    }
+
     setLoading(true);
 
     const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(
       email.trim(),
-      { redirectTo: `${window.location.origin}/redefinir-senha` }
+      {
+        redirectTo: `${window.location.origin}/redefinir-senha`,
+        captchaToken,
+      }
     );
 
     if (recoveryError) {
-      setError("Não foi possível solicitar a recuperação agora. Confira o e-mail e tente novamente.");
+      setCaptchaToken("");
+      setCaptchaReset((value) => value + 1);
+      setError(
+        recoveryError.message.toLowerCase().includes("captcha")
+          ? "A verificação de segurança falhou. Confirme o CAPTCHA e tente novamente."
+          : "Não foi possível solicitar a recuperação agora. Confira o e-mail e tente novamente."
+      );
       setLoading(false);
       return;
     }
@@ -57,12 +75,14 @@ export default function RecuperarSenhaPage() {
             />
           </div>
 
+          <AuthCaptcha key={captchaReset} onVerify={handleCaptchaVerify} />
+
           {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           {message && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">{message}</p>}
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !captchaToken}
             className="w-full rounded-xl bg-blue-950 px-4 py-3 font-bold text-white transition hover:bg-blue-900 disabled:opacity-60"
           >
             {loading ? "Enviando..." : "Enviar link de recuperação"}
