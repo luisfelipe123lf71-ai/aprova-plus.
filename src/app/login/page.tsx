@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { AuthCaptcha } from "@/components/auth-captcha";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -11,23 +12,39 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
+  const handleCaptchaVerify = useCallback((token: string) => setCaptchaToken(token), []);
 
   async function handleLogin(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
     setNotice("");
+
+    if (!captchaToken) {
+      setError("Confirme a verificação de segurança antes de entrar.");
+      return;
+    }
+
     setLoading(true);
 
     const { error: signInError } = await supabase.auth.signInWithPassword({
       email,
       password,
+      options: { captchaToken },
     });
 
     if (signInError) {
-      setError("E-mail ou senha incorretos. Verifique seus dados.");
+      setCaptchaToken("");
+      setCaptchaReset((value) => value + 1);
+      setError(
+        signInError.message.toLowerCase().includes("captcha")
+          ? "A verificação de segurança falhou. Confirme o CAPTCHA e tente novamente."
+          : "E-mail ou senha incorretos. Verifique seus dados."
+      );
       setLoading(false);
       return;
     }
@@ -99,6 +116,8 @@ export default function LoginPage() {
             />
           </div>
 
+          <AuthCaptcha key={captchaReset} onVerify={handleCaptchaVerify} />
+
           {error && (
             <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
               {error}
@@ -113,7 +132,7 @@ export default function LoginPage() {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !captchaToken}
             className="w-full rounded-xl bg-blue-950 px-4 py-3 font-bold text-white transition hover:bg-blue-900 disabled:opacity-60"
           >
             {loading ? "Entrando..." : "Entrar"}

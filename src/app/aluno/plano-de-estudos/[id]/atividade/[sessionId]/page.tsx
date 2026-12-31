@@ -19,6 +19,10 @@ function dateLabel(value: string | null) {
     dateStyle: "medium", timeStyle: "short", timeZone: "America/Manaus",
   });
 }
+function currentTimeMs() {
+  return Date.now();
+}
+
 const activityLabels: Record<string, string> = {
   general: "Estudo geral", reading: "Leitura", questions: "Resolução de questões",
   mock_exam: "Simulado", past_exam: "Prova anterior", mixed: "Atividade mista",
@@ -63,7 +67,7 @@ async function ExecutarAtividadeContent({
     const startedAtMs = Date.parse(activeSession.started_at);
     const lastActivityMs = Date.parse(activeSession.last_activity_at);
     const staleAfterMs = 15_000;
-    if (Number.isFinite(startedAtMs) && Number.isFinite(lastActivityMs) && Date.now() - lastActivityMs > staleAfterMs) {
+    if (Number.isFinite(startedAtMs) && Number.isFinite(lastActivityMs) && currentTimeMs() - lastActivityMs > staleAfterMs) {
       const heartbeatAt = activeSession.last_activity_at;
       const recoveredSeconds = Math.max(0, Math.floor((lastActivityMs - startedAtMs) / 1000));
       const { data: recovered } = await supabase.from("study_sessions").update({
