@@ -22,8 +22,10 @@ export default function ActivityTimer({
 }) {
   const router = useRouter();
   const [now, setNow] = useState(() => Date.now());
-  const [pausePending, setPausePending] = useState(false);
-  const [pauseError, setPauseError] = useState(false);
+  const [pauseState, setPauseState] = useState({ startedAt, pausedAt, pending: false, error: false });
+  const pauseStateMatchesProps = pauseState.startedAt === startedAt && pauseState.pausedAt === pausedAt;
+  const pausePending = pauseStateMatchesProps && pauseState.pending;
+  const pauseError = pauseStateMatchesProps && pauseState.error;
   const pauseSent = useRef(false);
   const heartbeatInFlight = useRef(false);
   const isPaused = (Boolean(pausedAt) && !startedAt && !isCompleted) || pausePending;
@@ -42,8 +44,6 @@ export default function ActivityTimer({
 
   useEffect(() => {
     pauseSent.current = Boolean(pausedAt && !startedAt);
-    setPausePending(false);
-    setPauseError(false);
   }, [startedAt, pausedAt]);
 
   const sendAutomaticPause = useCallback(() => {
@@ -137,8 +137,7 @@ export default function ActivityTimer({
   async function pauseImmediately() {
     if (pausePending || pauseSent.current || !startedAt) return;
     pauseSent.current = true;
-    setPausePending(true);
-    setPauseError(false);
+    setPauseState({ startedAt, pausedAt, pending: true, error: false });
     try {
       const response = await fetch("/api/study-sessions/pause-on-exit", {
         method: "POST",
@@ -152,8 +151,7 @@ export default function ActivityTimer({
       router.refresh();
     } catch {
       pauseSent.current = false;
-      setPausePending(false);
-      setPauseError(true);
+      setPauseState({ startedAt, pausedAt, pending: false, error: true });
       setNow(Date.now());
     }
   }
