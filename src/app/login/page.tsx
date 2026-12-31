@@ -31,10 +31,11 @@ export default function LoginPage() {
 
     setLoading(true);
 
-    const { error: signInError } = await supabase.auth.signInWithPassword(
-      { email, password },
-      { captchaToken }
-    );
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+      options: { captchaToken },
+    });
 
     if (signInError) {
       setCaptchaToken("");
