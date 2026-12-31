@@ -5,6 +5,10 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { startStudySession } from "../actions";
 
+function currentTimeMs() {
+  return Date.now();
+}
+
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function dateLabel(value: string | null) {
   if (!value) return "Sem data definida";
@@ -63,7 +67,7 @@ async function PlanoVisaoContent({ params }: { params: Promise<{ id: string }> }
       </div>
       <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-extrabold text-blue-950">Próximas atividades</h2><p className="mt-1 text-sm text-slate-500">Acompanhe o que precisa estudar neste plano.</p></div><Link href={`/aluno/plano-de-estudos/${id}`} className="text-sm font-bold text-blue-800 underline">Gerenciar plano</Link></div>
-        {upcomingSessions.length ? <ul className="mt-4 divide-y divide-slate-100">{upcomingSessions.map((s) => { const sub=subject(s.subject) as {name?:string}|null; const top=subject(s.topic) as {name?:string}|null; const isOverdue=Boolean(s.planned_for) && new Date(s.planned_for as string).getTime() < Date.now(); const statusLabel=s.status==="in_progress" ? "Em andamento" : isOverdue ? "Atrasada" : "Pendente"; return <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-semibold text-blue-950">{sub?.name ?? "Estudo livre"}{top?.name ? ` · ${top.name}` : ""}</p><p className="mt-1 text-sm text-slate-500">{dateLabel(s.planned_for)} · {statusLabel}</p></div><Link href={`/aluno/plano-de-estudos/${id}#sessao-${s.id}`} className="text-sm font-bold text-blue-800 underline">Abrir atividade</Link></li>})}</ul> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Não há atividades pendentes ou em andamento. Adicione novas sessões pelo gerenciamento.</p>}
+        {upcomingSessions.length ? <ul className="mt-4 divide-y divide-slate-100">{upcomingSessions.map((s) => { const sub=subject(s.subject) as {name?:string}|null; const top=subject(s.topic) as {name?:string}|null; const isOverdue=Boolean(s.planned_for) && new Date(s.planned_for as string).getTime() < currentTimeMs(); const statusLabel=s.status==="in_progress" ? "Em andamento" : isOverdue ? "Atrasada" : "Pendente"; return <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-semibold text-blue-950">{sub?.name ?? "Estudo livre"}{top?.name ? ` · ${top.name}` : ""}</p><p className="mt-1 text-sm text-slate-500">{dateLabel(s.planned_for)} · {statusLabel}</p></div><Link href={`/aluno/plano-de-estudos/${id}#sessao-${s.id}`} className="text-sm font-bold text-blue-800 underline">Abrir atividade</Link></li>})}</ul> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Não há atividades pendentes ou em andamento. Adicione novas sessões pelo gerenciamento.</p>}
       </section>
     </section>
   </main>;
