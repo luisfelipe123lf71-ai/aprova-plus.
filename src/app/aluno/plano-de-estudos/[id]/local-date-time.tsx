@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 function toLocalInputValue(value: string | null) {
   if (!value) return "";
@@ -23,14 +23,12 @@ export function LocalDateTimeInput({
   value?: string | null;
   required?: boolean;
 }) {
-  const [localValue, setLocalValue] = useState("");
-  const [timezoneOffset, setTimezoneOffset] = useState("");
+  return <LocalDateTimeInputState key={value ?? "__null__"} value={value} required={required} />;
+}
 
-  useEffect(() => {
-    const nextValue = toLocalInputValue(value);
-    setLocalValue(nextValue);
-    setTimezoneOffset(offsetForLocalValue(nextValue));
-  }, [value]);
+function LocalDateTimeInputState({ value, required }: { value: string | null; required: boolean }) {
+  const [localValue, setLocalValue] = useState(() => toLocalInputValue(value));
+  const [timezoneOffset, setTimezoneOffset] = useState(() => offsetForLocalValue(toLocalInputValue(value)));
 
   function updateLocalValue(nextValue: string) {
     setLocalValue(nextValue);
@@ -53,16 +51,9 @@ export function LocalDateTimeInput({
 }
 
 export function LocalDateTimeText({ value }: { value: string | null }) {
-  const [formatted, setFormatted] = useState("");
-  useEffect(() => {
-    if (!value) {
-      setFormatted("Sem data definida");
-      return;
-    }
-    const date = new Date(value);
-    setFormatted(Number.isNaN(date.getTime())
-      ? "Sem data definida"
-      : new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" }).format(date));
-  }, [value]);
-  return <>{formatted || " "}</>;
+  if (!value) return <>Sem data definida</>;
+  const date = new Date(value);
+  return <>{Number.isNaN(date.getTime())
+    ? "Sem data definida"
+    : new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" }).format(date)}</>;
 }
